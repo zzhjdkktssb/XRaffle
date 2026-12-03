@@ -14,6 +14,18 @@ export type LotteryView = {
   winners: readonly Address[]
   winnerCount: bigint
   prizesDistributed: boolean
+  participantCount: bigint
+  rosterURI: string
+  rosterHash: Hex
+  challengePeriod: bigint
+  disputeWindow: bigint
+  disputeBondAmount: bigint
+  claimPeriod: bigint
+  resolutionDelay: bigint
+  winnersSetAt: bigint
+  prizePerWinner: bigint
+  remainder: bigint
+  rootChallenged: boolean
 }
 
 export function asLottery(value: unknown): LotteryView | null {
@@ -27,6 +39,13 @@ export function asLottery(value: unknown): LotteryView | null {
   if (typeof row.participantsRoot !== "string") return null
   if (typeof row.snapshotTime !== "bigint" || typeof row.winnerCount !== "bigint") return null
   if (!Array.isArray(row.winners) || typeof row.prizesDistributed !== "boolean") return null
+  if (typeof row.participantCount !== "bigint" || typeof row.rosterURI !== "string") return null
+  if (typeof row.rosterHash !== "string") return null
+  if (typeof row.challengePeriod !== "bigint" || typeof row.disputeWindow !== "bigint") return null
+  if (typeof row.disputeBondAmount !== "bigint" || typeof row.claimPeriod !== "bigint") return null
+  if (typeof row.resolutionDelay !== "bigint" || typeof row.winnersSetAt !== "bigint") return null
+  if (typeof row.prizePerWinner !== "bigint" || typeof row.remainder !== "bigint") return null
+  if (typeof row.rootChallenged !== "boolean") return null
   return row as LotteryView
 }
 

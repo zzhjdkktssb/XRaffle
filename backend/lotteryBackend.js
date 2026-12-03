@@ -1,157 +1,227 @@
 const fs = require("fs");
 const path = require("path");
 const { ethers } = require("ethers");
-const { MerkleTree } = require("merkletreejs");
-const keccak256 = require("keccak256");
 const { BindingService, FileBindingStore, MemoryBindingStore } = require("./bindings");
-const { assessPremiumStatus, createXClient } = require("./xClient");
+const { assessPremiumStatus } = require("./xClient");
+const {
+  buildStandardTree,
+  proofFor,
+  selectWinners,
+  rosterContentHash,
+  normalizeAddress,
+  sortAddresses,
+} = require("./merkle");
 
 const LOTTERY_ABI = [
-  "function setWinners(uint256 lotteryId, address[] calldata winners) external",
-  "function setWinnersWithProofs(uint256 lotteryId, address[] calldata winners, bytes32[][] calldata proofs) external",
-  "function submitParticipantsRoot(uint256 lotteryId, bytes32 root) external",
-  "function getLottery(uint256 lotteryId) external view returns (tuple(address organizer, string xPostId, uint256 prizeValue, uint256 stakeAmount, address stakeToken, uint256 drawTime, uint8 status, bytes32 participantsRoot, uint256 snapshotTime, address[] winners, uint256 winnerCount, bool prizesDistributed))",
-  "function lotteryRandomWord(uint256 lotteryId) external view returns (uint256)",
-  "function verifyParticipant(uint256 lotteryId, address participant, bytes32[] calldata proof) external view returns (bool)",
+  "function nextLotteryId() view returns (uint256)",
+  "function submitParticipantsRoot(uint256 lotteryId, bytes32 root, uint256 participantCount, string rosterURI, bytes32 rosterHash)",
+  "function setWinnersWithProofs(uint256 lotteryId, address[] winners, bytes32[][] proofs)",
+  "function lockSnapshot(uint256 lotteryId)",
+  "function requestDraw(uint256 lotteryId)",
+  "function getWinners(uint256 lotteryId) view returns (address[])",
+  "function lotteryRandomWord(uint256 lotteryId) view returns (uint256)",
+  "function deriveWinningIndices(uint256 randomWord, uint256 participantCount, uint256 winnerCount) pure returns (uint256[])",
+  "function verifyParticipant(uint256 lotteryId, uint256 index, address participant, bytes32[] proof) view returns (bool)",
+  "function getLottery(uint256 lotteryId) view returns (tuple(address organizer, string xPostId, uint256 prizeValue, uint256 stakeAmount, address stakeToken, uint256 drawTime, uint8 status, bytes32 participantsRoot, uint256 snapshotTime, address[] winners, uint256 winnerCount, bool prizesDistributed, uint256 participantCount, string rosterURI, bytes32 rosterHash, uint256 challengePeriod, uint256 disputeWindow, uint256 disputeBondAmount, uint256 claimPeriod, uint256 resolutionDelay, uint256 winnersSetAt, uint256 prizePerWinner, uint256 remainder, bool rootChallenged))",
   "event RandomnessRequested(uint256 indexed lotteryId, uint256 requestId)",
   "event RandomnessFulfilled(uint256 indexed lotteryId, uint256 indexed requestId, uint256 randomWord)",
   "event WinnersDrawn(uint256 indexed lotteryId, address[] winners)",
 ];
 
-const STATUS_DRAWN = 4n;
+const STATUS = {
+  Created: 0,
+  Staked: 1,
+  SnapshotLocked: 2,
+  Drawing: 3,
+  Drawn: 4,
+};
+const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
+const REPLY_TYPES = new Set(["replies", "replied", "search/recent"]);
 
-function normalizeAddress(address) {
-  return ethers.getAddress(address);
-}
-
-function leafHash(address) {
-  const packed = ethers.getBytes(ethers.solidityPacked(["address"], [normalizeAddress(address)]));
-  return keccak256(Buffer.from(packed));
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 class LotteryBackend {
-  /**
-   * @param {object} options
-   * @param {import("ethers").Provider} options.provider
-   * @param {import("ethers").Signer} options.signer  authorized backend signer
-   * @param {string} options.lotteryAddress
-   * @param {BindingService} [options.bindings]
-   * @param {object} [options.xClient]
-   */
-  constructor({ provider, signer, lotteryAddress, bindings, xClient, snapshotsPath } = {}) {
+  constructor({
+    provider,
+    signer,
+    lotteryAddress,
+    bindings,
+    xClient,
+    snapshotsPath,
+    premiumTtlSeconds,
+  } = {}) {
     if (!provider) throw new Error("provider is required");
     if (!signer) throw new Error("signer is required");
     if (!lotteryAddress) throw new Error("lotteryAddress is required");
-
     this.provider = provider;
     this.signer = signer;
     this.lotteryAddress = lotteryAddress;
     this.contract = new ethers.Contract(lotteryAddress, LOTTERY_ABI, signer);
     this.bindings = bindings || new BindingService(new MemoryBindingStore());
-    this.xClient = xClient || createXClient({ mode: "mock" });
+    this.xClient = xClient || null;
     this.snapshotsPath = snapshotsPath || null;
+    this.premiumTtlSeconds = premiumTtlSeconds !== undefined ? Number(premiumTtlSeconds) : 24 * 60 * 60;
     this.snapshots = new Map();
     this._loadSnapshots();
     this._listening = false;
   }
 
   _loadSnapshots() {
-    if (!this.snapshotsPath || !fs.existsSync(this.snapshotsPath)) {
-      return;
-    }
+    if (!this.snapshotsPath || !fs.existsSync(this.snapshotsPath)) return;
     const raw = JSON.parse(fs.readFileSync(this.snapshotsPath, "utf8"));
     for (const [lotteryId, record] of Object.entries(raw.snapshots || {})) {
+      const addresses = sortAddresses(record.addresses || []);
       this.snapshots.set(String(lotteryId), {
-        addresses: (record.addresses || []).map(normalizeAddress),
+        addresses,
         root: record.root,
+        rosterURI: record.rosterURI,
+        rosterHash: record.rosterHash,
       });
     }
   }
 
   _persistSnapshots() {
-    if (!this.snapshotsPath) {
-      return;
-    }
+    if (!this.snapshotsPath) return;
     const dir = path.dirname(this.snapshotsPath);
     fs.mkdirSync(dir, { recursive: true });
     const snapshots = {};
-    for (const [lotteryId, record] of this.snapshots.entries()) {
-      snapshots[lotteryId] = record;
-    }
+    for (const [lotteryId, record] of this.snapshots.entries()) snapshots[lotteryId] = record;
     const tmp = `${this.snapshotsPath}.tmp`;
     fs.writeFileSync(tmp, JSON.stringify({ snapshots }, null, 2));
     fs.renameSync(tmp, this.snapshotsPath);
   }
 
-  createBindMessage({ xUserId, address, nonce, authenticatedUser }) {
-    return this.bindings.createMessage({ xUserId, address, nonce, authenticatedUser });
+  createBindMessage(args) {
+    return this.bindings.createMessage(args);
   }
 
-  bindWallet({ message, signature, authenticatedUser, accessToken }) {
-    if (accessToken && !authenticatedUser && this.bindings.bindWithUserAccessToken) {
-      return this.bindings.bindWithUserAccessToken({ message, signature, accessToken });
-    }
-    return this.bindings.bind({ message, signature, authenticatedUser });
+  bindWallet(args) {
+    return this.bindings.bind(args);
   }
 
   generateMerkleTree(participants) {
-    const unique = [...new Set(participants.map(normalizeAddress))].sort();
-    const leaves = unique.map(leafHash);
-    const tree = new MerkleTree(leaves, keccak256, { sortPairs: true });
-    return { addresses: unique, root: tree.getHexRoot(), tree };
+    const tree = buildStandardTree(participants);
+    return { ...tree, tree };
   }
 
   generateMerkleRoot(participants) {
-    const { root, tree, addresses } = this.generateMerkleTree(participants);
-    return { root, tree, addresses };
+    return this.generateMerkleTree(participants);
   }
 
   getProof(tree, address) {
-    return tree.getHexProof(leafHash(address));
+    const source = tree.proofs ? tree : tree.tree;
+    return proofFor(source, address);
   }
 
-  /**
-   * Fetch official interactions, keep users who bound a wallet after GET /2/users/me,
-   * and (by default) whose Premium status was read from that user-context response.
-   * List fields such as `verified` or `verified_type` are never treated as Premium.
-   * Unbound or non-premium users are dropped (listed in the return value for visibility).
-   */
-  async collectEligibleParticipants(postId, interactionType = "retweeted_by", { requirePremium = true } = {}) {
-    const fetched = await this.xClient.fetchInteractions(postId, interactionType);
-    const users = Array.isArray(fetched) ? fetched : fetched.users || [];
+  _requireXClient() {
+    if (!this.xClient) {
+      throw new Error("xClient is required. Refusing to read interactions without an explicit X client.");
+    }
+  }
+
+  _assertReplyWindow(types, options) {
+    if (!types.some((type) => REPLY_TYPES.has(type))) return;
+    const started = options.campaignStartedAt ?? options.postCreatedAt;
+    if (started === undefined || started === null || started === "") {
+      throw new Error("Reply eligibility requires campaignStartedAt because search/recent only covers 7 days");
+    }
+    const startedMs = Number(started) < 1e12 ? Number(started) * 1000 : Number(started);
+    const age = (options.nowMs ?? Date.now()) - startedMs;
+    if (age > SEVEN_DAYS_MS && !options.allowFullArchive) {
+      throw new Error(
+        "Campaign is older than 7 days; search/recent cannot prove reply eligibility. Use search/all (allowFullArchive) or refuse the snapshot."
+      );
+    }
+  }
+
+  async _fetchDetailed(postId, interactionType, options) {
+    const useArchive = REPLY_TYPES.has(interactionType) && options.allowFullArchive;
+    const type = useArchive ? "search/all" : interactionType;
+    const fetched = await this.xClient.fetchInteractions(postId, type);
+    if (Array.isArray(fetched)) {
+      return { users: fetched, incomplete: false, capReached: false };
+    }
+    return {
+      users: fetched.users || [],
+      incomplete: Boolean(fetched.incomplete),
+      capReached: Boolean(fetched.capReached),
+    };
+  }
+
+  async collectEligibleParticipants(postId, interactionType = "retweeted_by", options = {}) {
+    this._requireXClient();
+    const types = options.interactionTypes || (Array.isArray(interactionType) ? interactionType : [interactionType]);
+    this._assertReplyWindow(types, options);
+    let merged = null;
+    let incomplete = false;
+    let capReached = false;
+    for (const type of types) {
+      const detailed = await this._fetchDetailed(postId, type, options);
+      incomplete = incomplete || detailed.incomplete;
+      capReached = capReached || detailed.capReached;
+      const page = new Map(detailed.users.map((user) => [String(user.id), user]));
+      if (!merged) {
+        merged = page;
+      } else {
+        for (const id of [...merged.keys()]) {
+          if (!page.has(id)) merged.delete(id);
+        }
+      }
+    }
+    if ((incomplete || capReached) && !options.allowIncomplete) {
+      const error = new Error("Interaction dataset is incomplete; refusing to submit snapshot");
+      error.incomplete = incomplete;
+      error.capReached = capReached;
+      throw error;
+    }
+    const users = [...(merged ? merged.values() : [])];
     const rejected = [];
     const eligible = [];
     const seen = new Set();
-
+    const nowSec = options.nowSec ?? Math.floor(Date.now() / 1000);
     for (const user of users) {
       const xUserId = String(user.id);
-      const binding = this.bindings.getBindingForXUser
-        ? this.bindings.getBindingForXUser(xUserId)
-        : null;
+      const binding = this.bindings.getBindingForXUser ? this.bindings.getBindingForXUser(xUserId) : null;
       const address = binding ? binding.address : this.bindings.getAddressForXUser(xUserId);
       if (!address) {
         rejected.push({ xUserId, reason: "unbound" });
         continue;
       }
-      if (requirePremium) {
-        const assessment = assessPremiumStatus(
-          {
-            id: xUserId,
-            subscription_type: binding ? binding.subscriptionType : undefined,
-          },
-          {
-            source: binding && binding.subscriptionSource,
-            authenticatedUserId:
-              binding && binding.subscriptionSource === "users_me" ? xUserId : undefined,
+      if (options.requirePremium !== false) {
+        let current = binding;
+        const fresh =
+          current &&
+          current.subscriptionCheckedAt &&
+          nowSec - Number(current.subscriptionCheckedAt) <= this.premiumTtlSeconds;
+        if (!fresh) {
+          const token = options.accessTokens && options.accessTokens[xUserId];
+          if (token && this.bindings.refreshPremium) {
+            current = await this.bindings.refreshPremium(xUserId, token);
+          } else {
+            rejected.push({ xUserId, address, reason: "stale_premium" });
+            continue;
           }
+        }
+        const assessment = assessPremiumStatus(
+          { id: xUserId, subscription_type: current.subscriptionType },
+          { source: current.subscriptionSource, authenticatedUserId: xUserId }
         );
         if (!assessment.reliable || !assessment.isPremium) {
-          rejected.push({
-            xUserId,
-            address,
-            reason: "not_premium",
-            detail: assessment.reason,
-          });
+          rejected.push({ xUserId, address, reason: "not_premium", detail: assessment.reason });
+          continue;
+        }
+      }
+      if (options.requireFollow) {
+        const token = options.accessTokens && options.accessTokens[xUserId];
+        if (!token || !options.organizerXUserId || !this.xClient.checkConnectionStatus) {
+          rejected.push({ xUserId, address, reason: "follow_unverified" });
+          continue;
+        }
+        const connection = await this.xClient.checkConnectionStatus(options.organizerXUserId, token);
+        if (!connection.reliable || !connection.following) {
+          rejected.push({ xUserId, address, reason: "not_following" });
           continue;
         }
       }
@@ -160,133 +230,95 @@ class LotteryBackend {
         continue;
       }
       seen.add(address);
-      eligible.push({
-        xUserId,
-        address,
-        username: (binding && binding.username) || user.username,
-      });
+      eligible.push({ xUserId, address, username: (binding && binding.username) || user.username });
     }
-
-    return { users, eligible, rejected, addresses: eligible.map((row) => row.address) };
+    return {
+      users,
+      eligible,
+      rejected,
+      addresses: sortAddresses(eligible.map((row) => row.address)),
+      incomplete,
+      capReached,
+    };
   }
 
-  async submitParticipants(lotteryId, participants) {
-    const { root, tree, addresses } = this.generateMerkleTree(participants);
-    if (addresses.length === 0) {
-      throw new Error("No eligible participants to submit");
-    }
-    const tx = await this.contract.submitParticipantsRoot(lotteryId, root);
+  async submitParticipants(lotteryId, participants, { rosterURI } = {}) {
+    const tree = buildStandardTree(participants);
+    const uri = rosterURI || `local://lottery/${lotteryId}`;
+    const rosterHash = rosterContentHash(tree.addresses);
+    const tx = await this.contract.submitParticipantsRoot(lotteryId, tree.root, tree.addresses.length, uri, rosterHash);
     const receipt = await tx.wait();
-    this.snapshots.set(String(lotteryId), { addresses, root });
+    const record = {
+      addresses: tree.addresses,
+      root: tree.root,
+      rosterURI: uri,
+      rosterHash,
+    };
+    this.snapshots.set(String(lotteryId), record);
     this._persistSnapshots();
-    return { root, tree, addresses, txHash: receipt.hash };
+    return { ...tree, tree, rosterURI: uri, rosterHash, txHash: receipt.hash };
   }
 
-  /**
-   * Collect bound (and, by default, Premium-eligible) wallets for a post and submit the Merkle root.
-   */
   async snapshotAndSubmit(lotteryId, postId, interactionType = "retweeted_by", options = {}) {
     const collected = await this.collectEligibleParticipants(postId, interactionType, options);
-    const submitted = await this.submitParticipants(lotteryId, collected.addresses);
+    if (collected.incomplete || collected.capReached) {
+      throw new Error("Interaction dataset is incomplete; refusing to submit snapshot");
+    }
+    const submitted = await this.submitParticipants(lotteryId, collected.addresses, options);
     return { ...collected, ...submitted };
   }
 
-  /**
-   * Wait until the contract has stored the VRF word. Uses RandomnessFulfilled
-   * when available, and polls lottery status / lotteryRandomWord as a fallback.
-   * Does not use a block-hash stand-in.
-   */
   async waitForRandomness(lotteryId, { timeoutMs = 60_000, pollMs = 200 } = {}) {
     const id = BigInt(lotteryId);
-
     const readIfReady = async () => {
       const lot = await this.contract.getLottery(lotteryId);
-      if (lot.status === STATUS_DRAWN || Number(lot.status) === 4) {
+      if (lot.status === STATUS.Drawn || Number(lot.status) === 4) {
         return await this.contract.lotteryRandomWord(lotteryId);
       }
       return null;
     };
-
     const already = await readIfReady();
-    if (already !== null) {
-      return already;
-    }
-
+    if (already !== null) return already;
     return new Promise((resolve, reject) => {
       let settled = false;
-      const cleanup = () => {
-        if (timer) clearTimeout(timer);
-        if (poller) clearInterval(poller);
-        this.contract.off("RandomnessFulfilled", onFulfilled);
-      };
       const finish = (value, error) => {
         if (settled) return;
         settled = true;
-        cleanup();
+        if (timer) clearTimeout(timer);
+        if (poller) clearInterval(poller);
+        this.contract.off("RandomnessFulfilled", onFulfilled);
         if (error) reject(error);
         else resolve(value);
       };
-
       const onFulfilled = (eventLotteryId, _requestId, randomWord) => {
-        if (BigInt(eventLotteryId) === id) {
-          finish(randomWord);
-        }
+        if (BigInt(eventLotteryId) === id) finish(randomWord);
       };
-
       this.contract.on("RandomnessFulfilled", onFulfilled);
-
       const poller = setInterval(() => {
-        readIfReady()
-          .then((word) => {
-            if (word !== null) finish(word);
-          })
-          .catch((err) => finish(undefined, err));
+        readIfReady().then((word) => { if (word !== null) finish(word); }).catch((err) => finish(undefined, err));
       }, pollMs);
-
       const timer = setTimeout(() => {
         finish(undefined, new Error(`Timed out waiting for VRF fulfillment of lottery ${lotteryId}`));
       }, timeoutMs);
     });
   }
 
-  /**
-   * Deterministic winner selection from the on-chain VRF word and snapshot addresses.
-   */
   selectWinners(participants, randomSeed, winnerCount) {
-    if (winnerCount < 1) {
-      throw new Error("winnerCount must be positive");
-    }
-    const unique = [...new Set(participants.map(normalizeAddress))];
-    if (unique.length < winnerCount) {
-      throw new Error("Not enough participants to fill winnerCount");
-    }
-    const seed = BigInt(randomSeed);
-    const ranked = [...unique].sort((a, b) => {
-      const hashA = ethers.keccak256(ethers.solidityPacked(["address", "uint256"], [a, seed]));
-      const hashB = ethers.keccak256(ethers.solidityPacked(["address", "uint256"], [b, seed]));
-      return hashA < hashB ? -1 : hashA > hashB ? 1 : 0;
-    });
-    return ranked.slice(0, winnerCount);
+    return selectWinners(participants, randomSeed, winnerCount);
   }
 
   async setWinners(lotteryId, winners, options = {}) {
-    const tree = options.tree || (options.participants
-      ? this.generateMerkleTree(options.participants).tree
-      : null);
-    let tx;
-    if (tree) {
-      const proofs = winners.map((address) => this.getProof(tree, address));
-      tx = await this.contract.setWinnersWithProofs(lotteryId, winners, proofs);
-    } else {
-      tx = await this.contract.setWinners(lotteryId, winners);
+    const participants = options.participants || (this.snapshots.get(String(lotteryId)) || {}).addresses;
+    if (!participants || participants.length === 0) {
+      throw new Error("Winner proofs are mandatory and require the participant snapshot");
     }
+    const tree = options.tree && options.tree.proofs ? options.tree : buildStandardTree(participants);
+    const proofs = winners.map((address) => proofFor(tree, address));
+    const tx = await this.contract.setWinnersWithProofs(lotteryId, winners, proofs);
     const receipt = await tx.wait();
     return { winners, txHash: receipt.hash };
   }
 
-  /**
-   * After VRF fulfillment, read lotteryRandomWord from the contract, pick winners, setWinners.
-   */
   async finalizeDraw(lotteryId, { timeoutMs, pollMs } = {}) {
     const randomWord = await this.waitForRandomness(lotteryId, { timeoutMs, pollMs });
     const lot = await this.contract.getLottery(lotteryId);
@@ -294,20 +326,60 @@ class LotteryBackend {
     if (!snapshot || snapshot.addresses.length === 0) {
       throw new Error(`No participant snapshot stored for lottery ${lotteryId}`);
     }
-    const { tree } = this.generateMerkleTree(snapshot.addresses);
     const winners = this.selectWinners(snapshot.addresses, randomWord, Number(lot.winnerCount));
-    const result = await this.setWinners(lotteryId, winners, { tree, participants: snapshot.addresses });
+    const result = await this.setWinners(lotteryId, winners, { participants: snapshot.addresses });
     return { randomWord, winners: result.winners, txHash: result.txHash };
   }
 
-  startListening({ timeoutMs, pollMs } = {}) {
-    if (this._listening) {
-      return;
+  async _retry(fn, { attempts = 5, baseMs = 200 } = {}) {
+    let last;
+    for (let attempt = 0; attempt < attempts; attempt += 1) {
+      try {
+        return await fn();
+      } catch (err) {
+        last = err;
+        if (attempt + 1 < attempts) await sleep(baseMs * 2 ** attempt);
+      }
     }
+    throw last;
+  }
+
+  async reconcilePending(options = {}) {
+    const next = Number(await this.contract.nextLotteryId());
+    const report = [];
+    for (let id = 0; id < next; id += 1) {
+      try {
+        const lot = await this.contract.getLottery(id);
+        const status = Number(lot.status);
+        const now = (await this.provider.getBlock("latest")).timestamp;
+        if (status === STATUS.Staked && lot.participantsRoot !== ethers.ZeroHash && !lot.rootChallenged) {
+          if (now >= Number(lot.snapshotTime) + Number(lot.challengePeriod)) {
+            await this._retry(() => this.contract.lockSnapshot(id).then((tx) => tx.wait()));
+            report.push({ id, action: "lockSnapshot" });
+          }
+        } else if (status === STATUS.SnapshotLocked && now >= Number(lot.drawTime)) {
+          await this._retry(() => this.contract.requestDraw(id).then((tx) => tx.wait()));
+          report.push({ id, action: "requestDraw" });
+        } else if (status === STATUS.Drawn && (!lot.winners || lot.winners.length === 0)) {
+          await this._retry(() => this.finalizeDraw(id, options));
+          report.push({ id, action: "finalizeDraw" });
+        }
+      } catch (err) {
+        report.push({ id, error: err.message || String(err) });
+      }
+    }
+    return report;
+  }
+
+  startListening(options = {}) {
+    if (this._listening) return;
     this._listening = true;
+    this.reconcilePending(options).catch((err) => {
+      console.error("Startup reconciliation failed:", err.message || err);
+    });
     this.contract.on("RandomnessRequested", async (lotteryId) => {
       try {
-        await this.finalizeDraw(lotteryId, { timeoutMs, pollMs });
+        await this._retry(() => this.finalizeDraw(lotteryId, options));
       } catch (err) {
         console.error(`Failed to finalize lottery ${lotteryId}:`, err.message || err);
       }
@@ -322,6 +394,7 @@ function createFileBindings(filePath, options = {}) {
 module.exports = {
   LOTTERY_ABI,
   LotteryBackend,
-  leafHash,
+  leafHash: require("./merkle").participantLeaf,
   createFileBindings,
+  normalizeAddress,
 };

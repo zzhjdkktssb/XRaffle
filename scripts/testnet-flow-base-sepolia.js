@@ -67,6 +67,10 @@ async function waitUntil(provider, unixTs, label) {
 }
 
 async function main() {
+  throw new Error(
+    "Refusing to run. This historical Base Sepolia demo used a 30-second challenge, a zero dispute bond, a non-numeric post id, and the old Merkle layout. " +
+      "New deployments use scripts/deploy.js. Safe owner settings live in launch-defaults.example.json."
+  );
   const net = await ethers.provider.getNetwork();
   if (net.chainId !== 84532n) {
     throw new Error(`Expected Base Sepolia 84532, got ${net.chainId}`);

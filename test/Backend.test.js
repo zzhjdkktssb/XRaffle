@@ -1,5 +1,6 @@
 const { expect } = require("chai");
 const { ethers } = require("hardhat");
+const { getXLotteryFactory } = require("../scripts/lib/linkXLottery");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
@@ -15,6 +16,8 @@ const VRF_MOCK_FUND = ethers.parseEther("100");
 const prize = () => ethers.parseUnits("100", 6);
 
 async function bindAuthenticated(serviceOrBackend, xUserId, signer, extra = {}) {
+  const target = serviceOrBackend.bindings || serviceOrBackend;
+  target.allowTrustedUserFixture = true;
   const authenticatedUser = mockAuthenticatedXUser(xUserId, {
     subscription_type: extra.subscription_type || "Premium",
     username: extra.username,
@@ -26,7 +29,7 @@ async function bindAuthenticated(serviceOrBackend, xUserId, signer, extra = {}) 
     ? (args) => serviceOrBackend.bindWallet(args)
     : (args) => serviceOrBackend.bind(args);
   const { message, nonce } = create({ address: signer.address, authenticatedUser });
-  const record = bind({
+  const record = await bind({
     message,
     signature: await signer.signMessage(message),
     authenticatedUser,
@@ -59,7 +62,7 @@ async function deployVrfMockAndLottery(owner, backendSigner) {
 
   await mockVRF.connect(owner).fundSubscription(subscriptionId, VRF_MOCK_FUND);
 
-  const XLottery = await ethers.getContractFactory("XLottery");
+  const XLottery = await getXLotteryFactory();
   const lottery = await XLottery.deploy(await mockVRF.getAddress(), subscriptionId, ethers.ZeroHash);
   await lottery.waitForDeployment();
   await mockVRF.connect(owner).addConsumer(subscriptionId, await lottery.getAddress());
@@ -86,7 +89,7 @@ describe("Backend bindings", function () {
     const [user] = await ethers.getSigners();
     const service = new BindingService(new MemoryBindingStore());
     expect(() => service.createMessage({ xUserId: "42", address: user.address })).to.throw(
-      "client-supplied xUserId is not sufficient"
+      "Refusing caller-supplied authenticatedUser"
     );
 
     const raw = buildBindMessage({
@@ -97,41 +100,42 @@ describe("Backend bindings", function () {
       expiresAt: Math.floor(Date.now() / 1000) + 3600,
     });
     const signature = await user.signMessage(raw);
-    expect(() => service.bind({ message: raw, signature })).to.throw(
-      "client-supplied xUserId is not sufficient"
-    );
+    await expect(service.bind({ message: raw, signature })).to.be.rejectedWith(/Unknown nonce|Refusing caller-supplied/);
 
+    service.allowTrustedUserFixture = true;
     const other = mockAuthenticatedXUser("99", { subscription_type: "Premium" });
-    expect(() => service.bind({ message: raw, signature, authenticatedUser: other })).to.throw(
-      "does not match the authenticated X user"
+    await expect(service.bind({ message: raw, signature, authenticatedUser: other })).to.be.rejectedWith(
+      "Unknown nonce"
     );
   });
 
   it("rejects a signature from a different wallet and rejects nonce reuse", async function () {
     const [user, other] = await ethers.getSigners();
-    const service = new BindingService(new MemoryBindingStore());
+    const service = new BindingService(new MemoryBindingStore(), { allowTrustedUserFixture: true });
+    const authenticatedUser = mockAuthenticatedXUser("7", { subscription_type: "Premium" });
     const { message } = service.createMessage({
       address: user.address,
-      authenticatedUser: mockAuthenticatedXUser("7", { subscription_type: "Premium" }),
+      authenticatedUser,
     });
-    const authenticatedUser = mockAuthenticatedXUser("7", { subscription_type: "Premium" });
 
     const wrongSig = await other.signMessage(message);
-    expect(() => service.bind({ message, signature: wrongSig })).to.throw("Signature does not match");
+    await expect(service.bind({ message, signature: wrongSig, authenticatedUser })).to.be.rejectedWith(
+      "Signature does not match"
+    );
 
     const signature = await user.signMessage(message);
-    service.bind({ message, signature, authenticatedUser });
-    expect(() => service.bind({ message, signature, authenticatedUser })).to.throw("Bind nonce already used");
+    await service.bind({ message, signature, authenticatedUser });
+    await expect(service.bind({ message, signature, authenticatedUser })).to.be.rejectedWith("Bind nonce already used");
   });
 
   it("persists bindings to a JSON file store", async function () {
     const [user] = await ethers.getSigners();
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "x-lottery-bindings-"));
     const filePath = path.join(dir, "bindings.json");
-    const first = new BindingService(new FileBindingStore(filePath));
+    const first = new BindingService(new FileBindingStore(filePath), { allowTrustedUserFixture: true });
     const authenticatedUser = mockAuthenticatedXUser("99", { subscription_type: "Premium" });
     const { message } = first.createMessage({ address: user.address, authenticatedUser });
-    first.bind({ message, signature: await user.signMessage(message), authenticatedUser });
+    await first.bind({ message, signature: await user.signMessage(message), authenticatedUser });
 
     const reloaded = new BindingService(new FileBindingStore(filePath));
     expect(reloaded.getAddressForXUser("99")).to.equal(user.address);
@@ -150,7 +154,7 @@ describe("Backend Premium eligibility", function () {
     // dave never binds, even if the public list shows verified/blue fields
 
     const xClient = new MockXApiClient({
-      "post-1:retweeted_by": [
+      "101:retweeted_by": [
         { id: "100", username: "alice", verified: true, verified_type: "blue" },
         { id: "200", username: "bob", verified: true, subscription_type: "Premium" },
         { id: "300", username: "cara", verified: true, verified_type: "business" },
@@ -167,8 +171,9 @@ describe("Backend Premium eligibility", function () {
       xClient,
     });
 
-    const collected = await backend.collectEligibleParticipants("post-1", "retweeted_by");
-    expect(collected.addresses).to.deep.equal([alice.address, bob.address]);
+    const collected = await backend.collectEligibleParticipants("101", "retweeted_by");
+    const { sortAddresses } = require("../backend/merkle");
+    expect(collected.addresses).to.deep.equal(sortAddresses([alice.address, bob.address]));
     const reasons = collected.rejected.map((row) => `${row.xUserId}:${row.reason}`);
     expect(reasons).to.include("300:not_premium");
     expect(reasons).to.include("400:unbound");
@@ -203,7 +208,8 @@ describe("Backend Premium eligibility", function () {
       baseUrl: DEFAULT_API_BASE,
     });
     const users = await client.fetchInteractions("555", "retweeted_by");
-    expect(users.map((u) => u.id)).to.deep.equal(["1", "2"]);
+    expect(users.users.map((u) => u.id)).to.deep.equal(["1", "2"]);
+    expect(users.incomplete).to.equal(false);
     expect(calls).to.have.length(2);
     expect(calls[0].url).to.equal("https://api.x.com/2/tweets/555/retweeted_by");
     expect(calls[1].params.pagination_token).to.equal("page-2");
@@ -256,10 +262,11 @@ describe("Backend VRF finalization", function () {
 
     ({ lottery, mockVRF } = await deployVrfMockAndLottery(owner, backendSigner));
     await mockUSDC.connect(organizer).approve(await lottery.getAddress(), ethers.MaxUint256);
+    await lottery.connect(owner).setStakeTokenAllowed(await mockUSDC.getAddress(), true);
 
     bindings = new BindingService(new MemoryBindingStore());
     const xClient = new MockXApiClient({
-      "tweet-99": [
+      "99": [
         { id: "alice", username: "alice", verified: true, verified_type: "blue" },
         { id: "bob", username: "bob", verified: true, verified_type: "blue" },
         { id: "cara", username: "cara", verified: false },
@@ -283,17 +290,20 @@ describe("Backend VRF finalization", function () {
     const drawTime = (await ethers.provider.getBlock("latest")).timestamp + 100;
     await lottery
       .connect(organizer)
-      .createLottery("tweet-99", prize(), await mockUSDC.getAddress(), drawTime, 1);
+      .createLottery("99", prize(), await mockUSDC.getAddress(), drawTime, 1);
     await lottery.connect(organizer).stakeForLottery(0);
+    await ethers.provider.send("evm_increaseTime", [120]);
+    await ethers.provider.send("evm_mine");
 
-    const snapshot = await backend.snapshotAndSubmit(0, "tweet-99", "retweeted_by");
+    const snapshot = await backend.snapshotAndSubmit(0, "99", "retweeted_by");
     expect(snapshot.addresses).to.have.members([alice.address, bob.address]);
     expect(snapshot.addresses).to.not.include(cara.address);
     expect((await lottery.getLottery(0)).participantsRoot).to.equal(snapshot.root);
 
-    const aliceProof = backend.getProof(snapshot.tree, alice.address);
-    expect(await lottery.verifyParticipant(0, alice.address, aliceProof)).to.equal(true);
-    expect(await lottery.verifyParticipant(0, cara.address, [])).to.equal(false);
+    const aliceIndex = snapshot.addresses.findIndex((item) => item.toLowerCase() === alice.address.toLowerCase());
+    const aliceProof = backend.getProof(snapshot, alice.address);
+    expect(await lottery.verifyParticipant(0, aliceIndex, alice.address, aliceProof)).to.equal(true);
+    expect(await lottery.verifyParticipant(0, 0, cara.address, [])).to.equal(false);
 
     await ethers.provider.send("evm_increaseTime", [25 * 3600]);
     await ethers.provider.send("evm_mine");

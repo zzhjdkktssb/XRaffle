@@ -49,6 +49,13 @@ export const erc20Abi = [
   },
   {
     type: "function",
+    name: "isMockToken",
+    stateMutability: "pure",
+    inputs: [],
+    outputs: [{ name: "", type: "bool" }],
+  },
+  {
+    type: "function",
     name: "mint",
     stateMutability: "nonpayable",
     inputs: [

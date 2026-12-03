@@ -3,7 +3,7 @@
  * The private keys are published in the Hardhat documentation and only
  * control the default local node accounts. They are not mainnet keys.
  * getHardhatDemoAccounts returns them only when the caller passes
- * enableFlag === "true" and chainId 31337. Do not add real keys here.
+ * devMode true, enableFlag === "true", and chainId 31337. Do not add real keys here.
  */
 
 const HARDHAT_DEMO_ACCOUNTS = [
@@ -24,7 +24,7 @@ const HARDHAT_DEMO_ACCOUNTS = [
   },
 ]
 
-export function getHardhatDemoAccounts(enableFlag, chainId) {
-  if (enableFlag !== "true" || String(chainId) !== "31337") return []
+export function getHardhatDemoAccounts(enableFlag, chainId, devMode) {
+  if (devMode !== true || enableFlag !== "true" || String(chainId) !== "31337") return []
   return HARDHAT_DEMO_ACCOUNTS
 }

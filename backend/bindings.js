@@ -71,21 +71,27 @@ function buildBindMessage({ xUserId, address, nonce, chainId, expiresAt }) {
 }
 
 function parseBindMessage(message) {
-  if (typeof message !== "string") {
+  if (typeof message !== "string" || message.includes("\r")) {
     throw new Error("Invalid bind message");
   }
-  const lines = message.split(/\r?\n/);
-  if (lines[0] !== BIND_HEADER) {
-    throw new Error("Unknown bind message format");
+  const lines = message.split("\n");
+  const expected = ["xUserId", "address", "nonce", "chainId", "expiresAt"];
+  if (lines.length !== expected.length + 1 || lines[0] !== BIND_HEADER) {
+    throw new Error("Unexpected bind message lines");
   }
   const fields = {};
-  for (const line of lines.slice(1)) {
-    const idx = line.indexOf(":");
-    if (idx === -1) continue;
-    fields[line.slice(0, idx).trim()] = line.slice(idx + 1).trim();
-  }
-  if (!fields.xUserId || !fields.address || !fields.nonce || !fields.chainId || !fields.expiresAt) {
-    throw new Error("Bind message missing required fields");
+  for (let i = 0; i < expected.length; i += 1) {
+    const key = expected[i];
+    const prefix = `${key}: `;
+    const line = lines[i + 1];
+    if (!line.startsWith(prefix) || Object.prototype.hasOwnProperty.call(fields, key)) {
+      throw new Error("Duplicate or malformed bind message field");
+    }
+    const value = line.slice(prefix.length);
+    if (!value || value !== value.trim()) {
+      throw new Error("Duplicate or malformed bind message field");
+    }
+    fields[key] = value;
   }
   return {
     xUserId: fields.xUserId,
@@ -202,12 +208,50 @@ class FileBindingStore extends MemoryBindingStore {
   }
 }
 
+class OAuthSessionStore {
+  constructor() {
+    this.sessions = new Map();
+  }
+
+  put(record) {
+    this.sessions.set(record.state, record);
+  }
+
+  consume(state) {
+    const record = this.sessions.get(state);
+    if (!record) throw new Error("OAuth state was not issued by this server");
+    this.sessions.delete(state);
+    if (Date.now() > record.expiresAt) throw new Error("OAuth state expired");
+    return record;
+  }
+}
+
 class BindingService {
   constructor(store, options = {}) {
     this.store = store || new MemoryBindingStore();
     this.chainId = options.chainId !== undefined ? Number(options.chainId) : 31337;
     this.ttlSeconds = options.ttlSeconds !== undefined ? Number(options.ttlSeconds) : 24 * 60 * 60;
+    this.nonceTtlSeconds = options.nonceTtlSeconds !== undefined ? Number(options.nonceTtlSeconds) : 10 * 60;
     this.oauthClient = options.oauthClient || null;
+    this.allowTrustedUserFixture = options.allowTrustedUserFixture === true;
+    this.oauthSessions = options.oauthSessions || new OAuthSessionStore();
+    this.pendingNonces = new Map();
+    this.verifiedLogins = new Map();
+    this.premiumTtlSeconds = options.premiumTtlSeconds !== undefined ? Number(options.premiumTtlSeconds) : 24 * 60 * 60;
+  }
+
+  _issueNonce(nowSeconds) {
+    const nonce = ethers.hexlify(ethers.randomBytes(16));
+    const expiresAt = nowSeconds + this.nonceTtlSeconds;
+    this.pendingNonces.set(nonce, expiresAt);
+    return { nonce, expiresAt };
+  }
+
+  _consumeNonce(nonce, nowSeconds) {
+    const expiry = this.pendingNonces.get(nonce);
+    if (expiry === undefined) throw new Error("Unknown nonce");
+    this.pendingNonces.delete(nonce);
+    if (Number(expiry) < nowSeconds) throw new Error("Nonce expired");
   }
 
   /**
@@ -220,21 +264,37 @@ class BindingService {
         "X OAuth 2.0 PKCE client is not configured. Ownership proof requires Sign in with X and GET /2/users/me."
       );
     }
-    return this.oauthClient.createLoginSession(options);
+    const session = this.oauthClient.createLoginSession(options);
+    this.oauthSessions.put({
+      state: session.state,
+      codeVerifier: session.codeVerifier,
+      redirectUri: session.redirectUri,
+      expiresAt: Date.now() + 10 * 60 * 1000,
+    });
+    return { authUrl: session.authUrl, state: session.state };
   }
 
-  async completeXLogin({ code, codeVerifier, redirectUri, state }) {
+  async completeXLogin({ code, state, redirectUri }) {
     if (!this.oauthClient) {
       throw new Error("X OAuth 2.0 PKCE client is not configured");
     }
+    const session = this.oauthSessions.consume(state);
+    if (redirectUri && redirectUri !== session.redirectUri) {
+      throw new Error("OAuth redirectUri does not match the server session");
+    }
     const tokenSet = await this.oauthClient.exchangeAuthorizationCode({
       code,
-      codeVerifier,
-      redirectUri,
+      codeVerifier: session.codeVerifier,
+      redirectUri: session.redirectUri,
       state,
     });
     const authenticatedUser = await this.oauthClient.getMe(tokenSet.access_token);
-    return { tokenSet, authenticatedUser };
+    this.verifiedLogins.set(state, {
+      user: authenticatedUser,
+      accessToken: tokenSet.access_token,
+      expiresAt: Date.now() + 10 * 60 * 1000,
+    });
+    return { tokenSet, authenticatedUser, sessionId: state };
   }
 
   /**
@@ -242,41 +302,60 @@ class BindingService {
    * result (or a test fixture of that response). Passing only a client-supplied
    * xUserId is rejected.
    */
-  createMessage({ xUserId, address, nonce, expiresAt, now, authenticatedUser } = {}) {
-    const me = requireAuthenticatedXUser(authenticatedUser);
+  _userFromTrustedInput({ sessionId, authenticatedUser }) {
+    if (sessionId) {
+      const saved = this.verifiedLogins.get(sessionId);
+      if (!saved || saved.expiresAt < Date.now()) {
+        throw new Error("OAuth session expired");
+      }
+      return requireAuthenticatedXUser(saved.user);
+    }
+    if (this.allowTrustedUserFixture && authenticatedUser) {
+      return requireAuthenticatedXUser(authenticatedUser);
+    }
+    throw new Error(
+      "Refusing caller-supplied authenticatedUser. Complete OAuth on the server and pass the session or user access token."
+    );
+  }
+
+  createMessage({ xUserId, address, nonce, expiresAt, now, authenticatedUser, sessionId } = {}) {
+    if (nonce !== undefined && nonce !== null) {
+      throw new Error("Client-supplied nonce is not accepted");
+    }
+    const me = this._userFromTrustedInput({ sessionId, authenticatedUser });
     if (xUserId !== undefined && xUserId !== null && String(xUserId) !== me.id) {
       throw new Error("xUserId does not match the authenticated X user from GET /2/users/me");
     }
-    const value = nonce || ethers.hexlify(ethers.randomBytes(16));
     const clock = now !== undefined ? Number(now) : Math.floor(Date.now() / 1000);
+    const issued = this._issueNonce(clock);
     const expiry = expiresAt !== undefined ? Number(expiresAt) : clock + this.ttlSeconds;
     const message = buildBindMessage({
       xUserId: me.id,
       address,
-      nonce: value,
+      nonce: issued.nonce,
       chainId: this.chainId,
       expiresAt: expiry,
     });
-    return { message, nonce: value, expiresAt: expiry, chainId: this.chainId, xUserId: me.id };
+    return { message, nonce: issued.nonce, expiresAt: expiry, chainId: this.chainId, xUserId: me.id };
   }
 
-  bind({ message, signature, now, authenticatedUser, accessToken }) {
+  async bind({ message, signature, now, authenticatedUser, accessToken, sessionId }) {
+    const clock = now !== undefined ? Number(now) : Math.floor(Date.now() / 1000);
     const verified = verifyBindSignature(message, signature, {
       expectedChainId: this.chainId,
-      now,
+      now: clock,
     });
     if (this.store.hasNonce(verified.nonce)) {
       throw new Error("Bind nonce already used");
     }
-    if (!authenticatedUser && !accessToken) {
-      throw new Error(
-        "X account ownership must be proven with OAuth 2.0 PKCE and GET /2/users/me; a client-supplied xUserId is not sufficient"
-      );
+    this._consumeNonce(verified.nonce, clock);
+    let me;
+    if (accessToken) {
+      if (!this.oauthClient) throw new Error("X OAuth 2.0 PKCE client is not configured");
+      me = requireAuthenticatedXUser(await this.oauthClient.getMe(accessToken));
+    } else {
+      me = this._userFromTrustedInput({ sessionId, authenticatedUser });
     }
-    if (authenticatedUser && accessToken) {
-      // Caller already resolved /users/me; accessToken is not used here and is not stored.
-    }
-    const me = requireAuthenticatedXUser(authenticatedUser);
     if (me.id !== String(verified.xUserId)) {
       throw new Error("Bind message xUserId does not match the authenticated X user from GET /2/users/me");
     }
@@ -291,6 +370,30 @@ class BindingService {
       subscriptionSource: "users_me",
       premiumReliable: premium.reliable,
       isPremium: premium.isPremium,
+      subscriptionCheckedAt: clock,
+      verified: me.verified,
+      verifiedType: me.verified_type,
+    });
+  }
+
+  async refreshPremium(xUserId, accessToken) {
+    if (!this.oauthClient) throw new Error("X OAuth 2.0 PKCE client is not configured");
+    if (!accessToken) throw new Error("User access token is required to refresh Premium status");
+    const me = requireAuthenticatedXUser(await this.oauthClient.getMe(accessToken));
+    if (me.id !== String(xUserId)) {
+      throw new Error("Token subject does not match the bound X user");
+    }
+    const existing = this.store.getByXUser(xUserId);
+    if (!existing) throw new Error("No binding to refresh");
+    const premium = assessPremiumStatus(me, { authenticatedUserId: me.id, source: "users_me" });
+    return this.store.save({
+      ...existing,
+      username: me.username || existing.username,
+      subscriptionType: premium.subscriptionType,
+      subscriptionSource: "users_me",
+      premiumReliable: premium.reliable,
+      isPremium: premium.isPremium,
+      subscriptionCheckedAt: Math.floor(Date.now() / 1000),
       verified: me.verified,
       verifiedType: me.verified_type,
     });
@@ -342,6 +445,7 @@ module.exports = {
   mockAuthenticatedXUser,
   MemoryBindingStore,
   FileBindingStore,
+  OAuthSessionStore,
   BindingService,
   createOAuthBindingService,
   generatePkcePair,
