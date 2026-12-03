@@ -102,13 +102,12 @@ npx hardhat run scripts/deploy.js --network baseSepolia
 2. 用部署账户调用 `setAuthorizedBackend(后端地址, true)`。
 3. 如需缩短测试等待，可调用 `setChallengePeriod`（默认挑战期为 24 小时）。
 4. 最小链上流程：
-   - `createLottery(xPostId, prizeValue, stakeToken, drawTime, winnerCount)`（`drawTime` 须晚于当前时间；`stakeToken` 可用测试 USDC）
-   - 组织者先 `approve`，再 `stakeForLottery`（质押金额等于 `prizeValue`，即 100%）
-   - 被授权后端调用 `submitParticipantsRoot`
-   - 挑战期结束后调用 `lockSnapshot`
-   - `drawTime` 到达后调用 `requestDraw`
-   - Chainlink 回调 `fulfillRandomWords` 后，状态变为 `Drawn`（4）
-   - 被授权后端调用 `setWinners(lotteryId, winners)`，`winners.length` 须等于 `winnerCount`
+   - `createLottery` 或原子的 `createAndStake`。`xPostId` 必须是 1 到 19 位数字，`stakeToken` 必须在白名单里，`winnerCount` 为 1 到 100。也可以先 `approve` 再 `stakeForLottery`。
+   - 报名结束（`drawTime`）之后，被授权后端调用 `submitParticipantsRoot(lotteryId, root, participantCount, rosterURI, rosterHash)`。叶子是 `keccak256(keccak256(abi.encode(index, account)))`。
+   - 挑战期内可以 `challengeRoot`。挑战期结束且没有未处理挑战时，任何人都可以 `lockSnapshot`。
+   - `requestDraw` 在快照锁定且开奖时间已到之后是无许可的。
+   - Chainlink 回调后，状态变为 `Drawn`（4）。中奖下标由 `lotteryRandomWord` 和 `participantCount` 在链上决定。任何人都可以 `setWinnersWithProofs`，证明必须对上这些下标。
+   - 中奖者自己调用 `claim(lotteryId)` 领取固定份额。第一名额外领取余数。举办方不能指定转账金额。
 5. 用 `getLottery` / `getWinners` 核对状态，或在区块浏览器查看对应事件。
 
 ## 常见网络信息

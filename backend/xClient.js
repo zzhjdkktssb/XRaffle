@@ -82,6 +82,16 @@ class XApiError extends Error {
   }
 }
 
+function assertXPostId(postId) {
+  if (!/^\d{1,19}$/.test(String(postId))) {
+    throw new Error("xPostId must be 1-19 digits");
+  }
+}
+
+function encodePathId(value) {
+  return encodeURIComponent(String(value));
+}
+
 function base64Url(buffer) {
   return Buffer.from(buffer)
     .toString("base64")
@@ -325,24 +335,25 @@ class MockXApiClient {
   }
 
   async fetchInteractions(postId, interactionType = "retweeted_by") {
+    assertXPostId(postId);
     const official = INTERACTION_PATHS[interactionType] || interactionType;
     const key = `${postId}:${interactionType}`;
     const officialKey = `${postId}:${official}`;
-    if (this.interactionsByKey[key]) {
-      return this.interactionsByKey[key];
+    const users = this.interactionsByKey[key] || this.interactionsByKey[officialKey] || this.interactionsByKey[postId] || [];
+    if (official === "liking_users") {
+      const capped = users.slice(0, LIKING_USERS_DOCUMENTED_CAP);
+      const capReached = users.length >= LIKING_USERS_DOCUMENTED_CAP;
+      return { users: capped, incomplete: capReached, capReached, cap: LIKING_USERS_DOCUMENTED_CAP };
     }
-    if (this.interactionsByKey[officialKey]) {
-      return this.interactionsByKey[officialKey];
-    }
-    return this.interactionsByKey[postId] || [];
+    return { users, incomplete: false, capReached: false };
   }
 
   async fetchLikingUsers(postId) {
-    const users = await this.fetchInteractions(postId, "liking_users");
-    const capped = users.slice(0, LIKING_USERS_DOCUMENTED_CAP);
+    const detailed = await this.fetchInteractions(postId, "liking_users");
     return {
-      users: capped,
-      incomplete: users.length > LIKING_USERS_DOCUMENTED_CAP || users.length === LIKING_USERS_DOCUMENTED_CAP,
+      users: detailed.users,
+      incomplete: detailed.incomplete,
+      capReached: detailed.capReached,
       cap: LIKING_USERS_DOCUMENTED_CAP,
     };
   }
@@ -539,17 +550,19 @@ class LiveXApiClient {
   }
 
   async fetchRetweetedBy(postId) {
-    const url = `${this.baseUrl}/tweets/${postId}/retweeted_by`;
+    assertXPostId(postId);
+    const url = `${this.baseUrl}/tweets/${encodePathId(postId)}/retweeted_by`;
     const result = await this._paginateUsers(url, { maxResults: 100 });
     return { ...result, endpoint: "/2/tweets/:id/retweeted_by" };
   }
 
   async fetchLikingUsers(postId, { accessToken } = {}) {
+    assertXPostId(postId);
     // Official Likes intro and auth mapping describe app-only access; OpenAPI 2.175
     // security for this path lists OAuth2UserToken / UserToken only (no BearerToken).
     // We send whichever token the caller provides and do not paginate past the
     // documented 100-user cap.
-    const url = `${this.baseUrl}/tweets/${postId}/liking_users`;
+    const url = `${this.baseUrl}/tweets/${encodePathId(postId)}/liking_users`;
     const users = [];
     let paginationToken;
     let moreAvailable = false;
@@ -588,13 +601,15 @@ class LiveXApiClient {
   }
 
   async fetchQuoteTweets(postId) {
-    const url = `${this.baseUrl}/tweets/${postId}/quote_tweets`;
+    assertXPostId(postId);
+    const url = `${this.baseUrl}/tweets/${encodePathId(postId)}/quote_tweets`;
     // OpenAPI: max_results minimum 10, maximum 100, default 10.
     const result = await this._paginatePostsAsUsers(url, { maxResults: 100, minResults: 10 });
     return { ...result, endpoint: "/2/tweets/:id/quote_tweets" };
   }
 
   async _searchReplies(postId, { archive, replyOperator, accessToken, maxResults } = {}) {
+    assertXPostId(postId);
     const path = archive ? "/tweets/search/all" : "/tweets/search/recent";
     const url = `${this.baseUrl}${path}`;
     const operator = replyOperator || "in_reply_to_tweet_id";
@@ -652,13 +667,13 @@ class LiveXApiClient {
   }
 
   async fetchFollowers(userId) {
-    const url = `${this.baseUrl}/users/${userId}/followers`;
+    const url = `${this.baseUrl}/users/${encodePathId(userId)}/followers`;
     const result = await this._paginateUsers(url, { maxResults: 1000 });
     return { ...result, endpoint: "/2/users/:id/followers" };
   }
 
   async fetchFollowing(userId) {
-    const url = `${this.baseUrl}/users/${userId}/following`;
+    const url = `${this.baseUrl}/users/${encodePathId(userId)}/following`;
     const result = await this._paginateUsers(url, { maxResults: 1000 });
     return { ...result, endpoint: "/2/users/:id/following" };
   }
@@ -672,7 +687,7 @@ class LiveXApiClient {
     if (!accessToken) {
       throw new Error("checkConnectionStatus requires a user-context OAuth access token");
     }
-    const url = `${this.baseUrl}/users/${targetUserId}`;
+    const url = `${this.baseUrl}/users/${encodePathId(targetUserId)}`;
     const res = await this._get(url, {
       accessToken,
       params: { "user.fields": "connection_status,username,name" },
@@ -714,7 +729,8 @@ class LiveXApiClient {
     if (!accessToken) {
       throw new Error("GET /2/users/:id/liked_tweets requires a user-context OAuth access token");
     }
-    const url = `${this.baseUrl}/users/${userId}/liked_tweets`;
+    assertXPostId(tweetId);
+    const url = `${this.baseUrl}/users/${encodePathId(userId)}/liked_tweets`;
     let paginationToken;
     do {
       const params = { max_results: 100 };
@@ -734,25 +750,25 @@ class LiveXApiClient {
    * Quotes go to quote_tweets (not quoted_by). Replies go to search/recent (7-day window).
    */
   async fetchInteractions(postId, interactionType = "retweeted_by") {
+    assertXPostId(postId);
     const official = INTERACTION_PATHS[interactionType] || interactionType;
-    if (official === "retweeted_by") {
-      return (await this.fetchRetweetedBy(postId)).users;
+    let result;
+    if (official === "retweeted_by") result = await this.fetchRetweetedBy(postId);
+    else if (official === "liking_users") result = await this.fetchLikingUsers(postId);
+    else if (official === "quote_tweets") result = await this.fetchQuoteTweets(postId);
+    else if (official === "replies" || official === "replied" || official === "search/recent") {
+      result = await this.searchRepliesRecent(postId);
+    } else if (official === "search/all" || official === "replies_all") {
+      result = await this.searchRepliesAll(postId);
+    } else {
+      throw new Error(
+        `Unsupported official interaction type "${interactionType}". Use retweeted_by, liking_users, quote_tweets, or replies.`
+      );
     }
-    if (official === "liking_users") {
-      return (await this.fetchLikingUsers(postId)).users;
-    }
-    if (official === "quote_tweets") {
-      return (await this.fetchQuoteTweets(postId)).users;
-    }
-    if (official === "replies" || official === "replied" || official === "search/recent") {
-      return (await this.searchRepliesRecent(postId)).users;
-    }
-    if (official === "search/all" || official === "replies_all") {
-      return (await this.searchRepliesAll(postId)).users;
-    }
-    throw new Error(
-      `Unsupported official interaction type "${interactionType}". Use retweeted_by, liking_users, quote_tweets, or replies.`
-    );
+    const users = result.users || [];
+    const capReached = Boolean(result.capReached);
+    const incomplete = Boolean(result.incomplete) || capReached;
+    return { ...result, users, incomplete, capReached };
   }
 }
 
@@ -865,15 +881,24 @@ function createXClient({
   sleep,
   maxRetryWaitMs,
   userFields,
+  nodeEnv,
 } = {}) {
-  const resolved = mode || "mock";
-  if (resolved === "live") {
+  const envName = nodeEnv !== undefined ? nodeEnv : process.env.NODE_ENV;
+  if (mode === "live") {
     if (!bearerToken) {
       throw new Error("X_CLIENT_MODE=live requires X_BEARER_TOKEN; defaulting to live without a token is not allowed");
     }
     return new LiveXApiClient({ bearerToken, baseUrl, http, sleep, maxRetryWaitMs, userFields });
   }
-  return new MockXApiClient(mockInteractions || {});
+  if (mode === "mock") {
+    if (envName === "production") {
+      throw new Error("X_CLIENT_MODE=mock is refused when NODE_ENV=production");
+    }
+    return new MockXApiClient(mockInteractions || {});
+  }
+  throw new Error(
+    "X_CLIENT_MODE is unset. Refusing to fall back to MockXApiClient. Set X_CLIENT_MODE=mock for local tests or X_CLIENT_MODE=live with X_BEARER_TOKEN."
+  );
 }
 
 function createOAuthClient(options = {}) {
@@ -893,6 +918,8 @@ module.exports = {
   DEFAULT_USER_FIELDS,
   assessPremiumStatus,
   isBlueVerified,
+  assertXPostId,
+  encodePathId,
   generatePkcePair,
   generateOAuthState,
   buildAuthorizationUrl,

@@ -46,11 +46,25 @@ async function main() {
   const window = BigInt(cfg.disputeWindowSeconds);
   const bond = BigInt(cfg.disputeBondAmount);
   const delay = BigInt(cfg.resolutionDelaySeconds);
-  if (period < 24n * 3600n) {
-    throw new Error("Launch challengePeriod must be at least 24 hours");
+  const claimPeriod = BigInt(cfg.claimPeriodSeconds);
+  const callbackGas = Number(cfg.callbackGasLimit || 200000);
+  if (period < 24n * 3600n) throw new Error("Launch challengePeriod must be at least 24 hours");
+  if (window < 72n * 3600n) throw new Error("Launch disputeWindow must be at least 72 hours");
+  if (bond < 1n) throw new Error("Launch disputeBondAmount must be at least 1 base unit");
+  if (claimPeriod < 24n * 3600n) throw new Error("Launch claimPeriod must be at least 24 hours");
+  if (callbackGas < 100000 || callbackGas > 2_500_000) throw new Error("Launch callbackGasLimit must be between 100000 and 2500000");
+
+  const backend = mustAddress(cfg.authorizedBackend, "authorizedBackend");
+  const guardian = mustAddress(cfg.guardian, "guardian");
+  const treasury = mustAddress(cfg.treasury, "treasury");
+  const roles = [signer.address, backend, guardian, treasury].map((item) => item.toLowerCase());
+  if (new Set(roles).size !== roles.length) {
+    throw new Error("Owner, authorized backend, guardian, and treasury must be four different addresses");
   }
-  if (window < 24n * 3600n) {
-    throw new Error("Launch disputeWindow must be at least 24 hours");
+  const council = (cfg.council || []).map((item, index) => mustAddress(item, `council[${index}]`));
+  const threshold = BigInt(cfg.councilThreshold);
+  if (council.length < 3 || threshold < 2n || threshold * 3n < BigInt(council.length) * 2n) {
+    throw new Error("Council must be at least 2-of-3");
   }
 
   let tx = await lottery.setChallengePeriod(period);
@@ -59,11 +73,17 @@ async function main() {
   tx = await lottery.setDisputeParams(window, bond, delay);
   await tx.wait(2);
   txs.setDisputeParams = tx.hash;
-  tx = await lottery.setRequireWinnerProofs(Boolean(cfg.requireWinnerProofs));
+  tx = await lottery.setClaimPeriod(claimPeriod);
   await tx.wait(2);
-  txs.setRequireWinnerProofs = tx.hash;
-
-  const backend = mustAddress(cfg.authorizedBackend, "authorizedBackend");
+  txs.setClaimPeriod = tx.hash;
+  tx = await lottery.setCallbackGasLimit(callbackGas);
+  await tx.wait(2);
+  txs.setCallbackGasLimit = tx.hash;
+  if (cfg.vrfFulfillmentTimeoutSeconds) {
+    tx = await lottery.setVrfFulfillmentTimeout(BigInt(cfg.vrfFulfillmentTimeoutSeconds));
+    await tx.wait(2);
+    txs.setVrfFulfillmentTimeout = tx.hash;
+  }
   tx = await lottery.setAuthorizedBackend(backend, true);
   await tx.wait(2);
   txs.setAuthorizedBackend = tx.hash;
@@ -76,16 +96,21 @@ async function main() {
     }
   }
 
-  tx = await lottery.setGuardian(mustAddress(cfg.guardian, "guardian"));
+  tx = await lottery.setGuardian(guardian);
   await tx.wait(2);
   txs.setGuardian = tx.hash;
-  tx = await lottery.setTreasury(mustAddress(cfg.treasury, "treasury"));
+  tx = await lottery.setTreasury(treasury);
   await tx.wait(2);
   txs.setTreasury = tx.hash;
-  const council = (cfg.council || []).map((a, i) => mustAddress(a, `council[${i}]`));
-  tx = await lottery.setCouncil(council, BigInt(cfg.councilThreshold));
+  tx = await lottery.setCouncil(council, threshold);
   await tx.wait(2);
   txs.setCouncil = tx.hash;
+  for (const token of cfg.allowedStakeTokens || []) {
+    const allowed = mustAddress(token, "allowedStakeTokens");
+    tx = await lottery.setStakeTokenAllowed(allowed, true);
+    await tx.wait(2);
+    txs[`allow_${allowed}`] = tx.hash;
+  }
 
   console.log("network:", network.name);
   console.log("applied_by:", signer.address);
@@ -94,6 +119,8 @@ async function main() {
   console.log("requireWinnerProofs:", await lottery.requireWinnerProofs());
   console.log("challengePeriod:", (await lottery.challengePeriod()).toString());
   console.log("disputeWindow:", (await lottery.disputeWindow()).toString());
+  console.log("claimPeriod:", (await lottery.claimPeriod()).toString());
+  console.log("councilThreshold:", (await lottery.councilThreshold()).toString());
 }
 
 main()

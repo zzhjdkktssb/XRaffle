@@ -7,4 +7,5 @@ export type HardhatDemoAccount = {
 export function getHardhatDemoAccounts(
   enableFlag: string | undefined,
   chainId: number | string,
+  devMode: boolean,
 ): HardhatDemoAccount[]

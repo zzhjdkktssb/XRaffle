@@ -22,4 +22,9 @@ contract MockERC20 is ERC20 {
     function mint(address _to, uint256 _amount) external {
         _mint(_to, _amount);
     }
+
+    /// @notice Marker so clients can hide the test faucet unless this exact mock is selected.
+    function isMockToken() external pure returns (bool) {
+        return true;
+    }
 }

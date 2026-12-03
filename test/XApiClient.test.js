@@ -41,8 +41,10 @@ function stubHttp(handler) {
 }
 
 describe("Official X API v2 read client", function () {
-  it("defaults to mock mode when no bearer is present and refuses live mode without one", function () {
-    const client = createXClient();
+  it("fails closed when mode is unset and allows an explicit mock outside production", function () {
+    expect(() => createXClient()).to.throw("X_CLIENT_MODE is unset");
+    expect(() => createXClient({ mode: "mock", nodeEnv: "production" })).to.throw("refused when NODE_ENV=production");
+    const client = createXClient({ mode: "mock", nodeEnv: "test" });
     expect(client).to.be.instanceOf(MockXApiClient);
     expect(() => createXClient({ mode: "live" })).to.throw("requires X_BEARER_TOKEN");
     expect(() => new LiveXApiClient({})).to.throw("requires a bearer token");
@@ -79,8 +81,8 @@ describe("Official X API v2 read client", function () {
     const quotes = await client.fetchInteractions("555", "quotes");
     expect(INTERACTION_PATHS.quoted).to.equal("quote_tweets");
     expect(INTERACTION_PATHS.quotes).to.equal("quote_tweets");
-    expect(quoted.map((u) => u.id)).to.deep.equal(["10", "11"]);
-    expect(quotes.map((u) => u.username)).to.deep.equal(["ann", "ben"]);
+    expect(quoted.users.map((u) => u.id)).to.deep.equal(["10", "11"]);
+    expect(quotes.users.map((u) => u.username)).to.deep.equal(["ann", "ben"]);
     expect(http.calls.every((c) => c.url.endsWith("/tweets/555/quote_tweets"))).to.equal(true);
     expect(http.calls.some((c) => c.url.includes("quoted_by"))).to.equal(false);
   });
@@ -130,7 +132,7 @@ describe("Official X API v2 read client", function () {
     });
 
     const client = new LiveXApiClient({ bearerToken: "test-token", http });
-    expect((await client.fetchInteractions("99", "retweeted_by")).map((u) => u.id)).to.deep.equal(["1"]);
+    expect((await client.fetchInteractions("99", "retweeted_by")).users.map((u) => u.id)).to.deep.equal(["1"]);
 
     const likes = await client.fetchLikingUsers("99");
     expect(likes.users).to.have.length(LIKING_USERS_DOCUMENTED_CAP);
@@ -185,7 +187,7 @@ describe("Official X API v2 read client", function () {
       },
     });
     const users = await client.fetchInteractions("1", "retweeted_by");
-    expect(users).to.deep.equal([{ id: "1" }]);
+    expect(users.users).to.deep.equal([{ id: "1" }]);
     expect(slept).to.deep.equal([2000]);
     expect(hits).to.equal(2);
 
