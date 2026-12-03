@@ -1,9 +1,11 @@
 const { expect } = require("chai");
 const { ethers } = require("hardhat");
+const { buildStandardTree } = require("../backend/merkle");
 const { LotteryBackend } = require("../backend/lotteryBackend");
 const { createDemoXClient, getDemoEligibleAddresses, DEMO_POST_ID } = require("../backend/mockParticipants");
 const { BindingService, MemoryBindingStore } = require("../backend/bindings");
 const { runLocalDemo } = require("../scripts/lib/runLocalDemo");
+const { getXLotteryFactory } = require("../scripts/lib/linkXLottery");
 
 const VRF_MOCK_BASE_FEE = ethers.parseEther("0.1");
 const VRF_MOCK_GAS_PRICE = 1_000_000_000n;
@@ -29,7 +31,7 @@ async function deployStack(owner, backendSigner) {
     }
   }
   await mockVRF.connect(owner).fundSubscription(subscriptionId, VRF_MOCK_FUND);
-  const XLottery = await ethers.getContractFactory("XLottery");
+  const XLottery = await getXLotteryFactory();
   const lottery = await XLottery.deploy(await mockVRF.getAddress(), subscriptionId, ethers.ZeroHash);
   await lottery.waitForDeployment();
   await mockVRF.connect(owner).addConsumer(subscriptionId, await lottery.getAddress());
@@ -81,48 +83,9 @@ describe("Local mock X demo path", function () {
       xClient: createDemoXClient(),
     });
     const treeData = backend.generateMerkleTree(addresses);
-    const { root, proofs } = buildSortedMerkle(addresses);
-    expect(root).to.equal(treeData.root);
-    expect(proofs[addresses[0]]).to.deep.equal(backend.getProof(treeData.tree, addresses[0]));
-    expect(proofs[addresses[1]]).to.deep.equal(backend.getProof(treeData.tree, addresses[1]));
+    const again = buildStandardTree(addresses);
+    expect(again.root).to.equal(treeData.root);
+    expect(again.proofs[0]).to.deep.equal(backend.getProof(treeData, again.addresses[0]));
+    expect(again.proofs[1]).to.deep.equal(backend.getProof(treeData, again.addresses[1]));
   });
 });
-
-/** Mirrors frontend/src/lib/merkle.js so the in-page demo path stays compatible with the contract. */
-function buildSortedMerkle(addresses) {
-  const unique = [...new Set(addresses.map((a) => ethers.getAddress(a)))].sort();
-  const leaf = (address) => ethers.keccak256(ethers.solidityPacked(["address"], [address]));
-  const hashPair = (a, b) => {
-    const [left, right] = BigInt(a) < BigInt(b) ? [a, b] : [b, a];
-    return ethers.keccak256(ethers.concat([left, right]));
-  };
-  let layer = unique.map(leaf);
-  const layers = [layer];
-  while (layer.length > 1) {
-    const next = [];
-    for (let i = 0; i < layer.length; i += 2) {
-      if (i + 1 === layer.length) {
-        next.push(layer[i]);
-      } else {
-        next.push(hashPair(layer[i], layer[i + 1]));
-      }
-    }
-    layer = next;
-    layers.push(layer);
-  }
-  const proofs = {};
-  for (let leafIndex = 0; leafIndex < unique.length; leafIndex++) {
-    const proof = [];
-    let index = leafIndex;
-    for (let level = 0; level < layers.length - 1; level++) {
-      const current = layers[level];
-      const pairIndex = index % 2 === 0 ? index + 1 : index - 1;
-      if (pairIndex < current.length) {
-        proof.push(current[pairIndex]);
-      }
-      index = Math.floor(index / 2);
-    }
-    proofs[unique[leafIndex]] = proof;
-  }
-  return { root: layer[0], proofs, addresses: unique };
-}

@@ -5,7 +5,7 @@ const { MockXApiClient } = require("./xClient");
  * `accountIndex` refers to the well-known local node signer index (getSigners()),
  * never to a key written here. Addresses are the public Hardhat / Anvil defaults.
  */
-const DEMO_POST_ID = "demo-post";
+const DEMO_POST_ID = "8675309";
 
 const DEMO_USERS = [
   {

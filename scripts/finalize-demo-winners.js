@@ -40,6 +40,10 @@ function selectWinners(participants, randomSeed, winnerCount) {
 }
 
 async function main() {
+  throw new Error(
+    "Refusing to run. This script targeted the pre-fix Base Sepolia deployment and the old address-only Merkle tree. " +
+      "Winners are now the VRF-derived indexes with StandardMerkleTree proofs, and prizes are claimed by the winners."
+  );
   const net = await ethers.provider.getNetwork();
   if (net.chainId !== 84532n) throw new Error(`wrong chain ${net.chainId}`);
   const [deployer] = await ethers.getSigners();

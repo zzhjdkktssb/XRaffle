@@ -1,15 +1,24 @@
 {
-  "comment": "Fill this in before mainnet or a production-like test. Do not apply blindly to the current shortened Base Sepolia demo settings.",
-  "lotteryAddress": "0xE7C14bBd5499eC670597E6D09Fc1028661ae73FB",
+  "comment": "Copy to launch-defaults.json and fill real addresses before APPLY_LAUNCH_DEFAULTS=YES. Do not commit secrets. These values are the safe defaults for a new deployment. They do not change the already-deployed Base Sepolia demo.",
+  "lotteryAddress": "0x0000000000000000000000000000000000000000",
   "challengePeriodSeconds": 86400,
   "disputeWindowSeconds": 604800,
-  "disputeBondAmount": "0",
+  "disputeBondAmount": "1000000",
+  "claimPeriodSeconds": 604800,
   "resolutionDelaySeconds": 86400,
-  "requireWinnerProofs": true,
+  "callbackGasLimit": 200000,
+  "vrfFulfillmentTimeoutSeconds": 604800,
+  "winnerProofs": "always required; there is no setter to turn them off",
+  "maxWinners": 100,
   "authorizedBackend": "0x0000000000000000000000000000000000000000",
-  "revokeTestnetBackend": "<REDACTED>",
+  "revokeTestnetBackend": "0x0000000000000000000000000000000000000000",
   "guardian": "0x0000000000000000000000000000000000000000",
   "treasury": "0x0000000000000000000000000000000000000000",
-  "council": ["0x0000000000000000000000000000000000000000"],
-  "councilThreshold": 1
+  "council": [
+    "0x0000000000000000000000000000000000000000",
+    "0x0000000000000000000000000000000000000000",
+    "0x0000000000000000000000000000000000000000"
+  ],
+  "councilThreshold": 2,
+  "allowedStakeTokens": []
 }

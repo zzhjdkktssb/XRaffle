@@ -23,12 +23,12 @@ function loadBackendFromEnv(env = process.env) {
   const bindingsPath = env.BINDINGS_PATH || path.join(process.cwd(), "data", "bindings.json");
   const snapshotsPath = env.SNAPSHOTS_PATH || path.join(process.cwd(), "data", "snapshots.json");
   const chainId = env.BIND_CHAIN_ID || env.CHAIN_ID || "31337";
-  // Default remains mock when X_CLIENT_MODE is unset. Live mode requires a bearer
-  // and still only calls official read endpoints. Tokens are not logged.
+  // Unset X_CLIENT_MODE fails closed. Tests pass mode=mock explicitly. Tokens are not logged.
   const xClient = createXClient({
     mode: env.X_CLIENT_MODE,
     bearerToken: env.X_BEARER_TOKEN,
     baseUrl: env.X_API_BASE,
+    nodeEnv: env.NODE_ENV,
   });
   const oauthClient = env.X_OAUTH_CLIENT_ID
     ? createOAuthClient({
@@ -60,7 +60,7 @@ async function main() {
   console.log("Backend signer:", address);
   console.log("Lottery:", backend.lotteryAddress);
   backend.startListening();
-  console.log("Listening for RandomnessRequested; will wait for on-chain VRF fulfillment before setWinners.");
+  console.log("Reconciling pending lotteries, then listening for RandomnessRequested.");
 }
 
 module.exports = {

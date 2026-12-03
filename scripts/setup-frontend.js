@@ -2,6 +2,7 @@ const fs = require("fs");
 const path = require("path");
 const { execFileSync } = require("child_process");
 const { ethers, network } = require("hardhat");
+const { getXLotteryFactory } = require("./lib/linkXLottery");
 
 /**
  * Local (or localhost-node) deploy + frontend env. Never writes private keys.
@@ -93,7 +94,7 @@ async function main() {
     console.log(" ", account.address);
   }
 
-  const XLottery = await ethers.getContractFactory("XLottery");
+  const XLottery = await getXLotteryFactory();
   const lottery = await XLottery.deploy(await mockVrf.getAddress(), 1n, ethers.ZeroHash);
   await lottery.waitForDeployment();
   const lotteryAddress = await lottery.getAddress();
@@ -101,6 +102,7 @@ async function main() {
   await (await lottery.setSubscriptionId(subId)).wait();
   // Deployer (#0) acts as the local demo backend so the UI and npm run local:demo can submit roots.
   await (await lottery.setAuthorizedBackend(deployer.address, true)).wait();
+  await (await lottery.setStakeTokenAllowed(usdcAddress, true)).wait();
 
   const envPath = writeFrontendEnv({
     chainId: "31337",
@@ -121,8 +123,8 @@ async function main() {
   console.log("Mock VRF:", await mockVrf.getAddress());
   console.log("Wrote", envPath);
   console.log("Next: npm run frontend:dev  (do not copy the root .env into frontend/)");
-  console.log("Open http://127.0.0.1:5173 and connect 本地组织者 #0");
-  console.log("After staking, run: npm run local:demo    or use the in-page 一键模拟快照并开奖 button");
+  console.log("Open http://127.0.0.1:43127 and connect a local Hardhat account.");
+  console.log("After staking, run: npm run local:demo");
 }
 
 main()

@@ -48,7 +48,7 @@ async function bindDemoUsers(backend, signers) {
       address: signer.address,
       authenticatedUser,
     });
-    backend.bindWallet({
+    await backend.bindWallet({
       message,
       signature: await signer.signMessage(message),
       authenticatedUser,
@@ -133,7 +133,10 @@ async function runLocalDemo({
   const coordinator =
     mockVrf ||
     new ethers.Contract(await lottery.s_vrfCoordinator(), MOCK_VRF_ABI, backendSigner);
-  const bindings = new BindingService(new MemoryBindingStore(), { chainId: 31337 });
+  const bindings = new BindingService(new MemoryBindingStore(), {
+    chainId: 31337,
+    allowTrustedUserFixture: true,
+  });
   const backend = new LotteryBackend({
     provider,
     signer: backendSigner,
@@ -181,6 +184,9 @@ async function runLocalDemo({
     if (!token) {
       throw new Error("stakeToken is required to create a demo lottery");
     }
+    if (!(await lottery.allowedStakeTokens(token))) {
+      await (await lottery.connect(owner).setStakeTokenAllowed(token, true)).wait();
+    }
     id = await createAndStake({
       lottery,
       organizer,
@@ -212,6 +218,7 @@ async function runLocalDemo({
 
   let collected;
   if (status === STATUS.Staked && (!lot.participantsRoot || /^0x0+$/.test(lot.participantsRoot))) {
+    await warpTo(provider, Number(lot.drawTime));
     collected = await backend.snapshotAndSubmit(id, postId, "retweeted_by");
     steps.push(`已提交模拟 Premium Merkle root（合格 ${collected.addresses.length} 人，来自 mock /users/me）`);
     lot = await lottery.getLottery(id);
