@@ -29,7 +29,7 @@ export function parseAddressList(text: string) {
   for (const part of text.split(/[\s,;]+/)) {
     const value = part.trim()
     if (!value) continue
-    if (!isAddress(value)) throw new Error(`地址无法识别：${value}`)
+    if (!isAddress(value)) throw new Error(`Unrecognized address: ${value}`)
     found.push(getAddress(value))
   }
   return [...new Set(found)]

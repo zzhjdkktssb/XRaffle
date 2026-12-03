@@ -1,49 +1,49 @@
 # XRaffle
 
-XRaffle（合约里的历史名称是 XLottery）是面向在 X 上宣布的赠奖活动。参与者免费入场，不付款、不质押。举办方出奖金，并把宣称奖金的 100% 锁在链上，直到发给中奖者或退回。
+XRaffle (historically named XLottery in the contracts) is for giveaway campaigns announced on X. Participants enter for free—no payment, no stake. Organizers fund the prize and lock 100% of the declared prize value on-chain until it is paid to winners or returned.
 
-这不是 X 的官方产品，没有获得 X 的批准，也没有第三方审计。仓库里的 `launch-defaults.example.json` 只是示例，不要把它套到当前这条已经缩短窗口的 Base Sepolia 部署上。
+This is not an official X product, is not approved by X, and has not had a third-party audit. The `launch-defaults.example.json` in this repo is only an example—do not apply it to the current Base Sepolia deployment with shortened windows.
 
-## 仓库里有什么
+## What is in this repo
 
-- `frontend/`：当前的中文界面（Vite、React、wagmi、viem）。这是正在使用的前端，不要用压缩包里的旧界面覆盖它。
-- `contracts/`：`XLottery.sol`、测试币 `MockERC20.sol`、本地用的 `MockVRFCoordinator.sol`，以及 `contracts/test/FeeOnTransferERC20.sol`。
-- `backend/` 与 `backend-index.js`：Node 后端。默认 `X_CLIENT_MODE=mock`，不调用 `api.x.com` 或 `api.twitter.com`。
-- `test/`：Hardhat 测试，覆盖合约、后端、本地演示和 X API 客户端的 mock。
-- `scripts/`：部署、本地演示、测试网流程和 VRF 辅助脚本。
-- 文档：`DEPLOY.md`、`PRODUCTION-RUNBOOK.md`、`X-API-integration-notes.md`、`internal-security-review.md`、`audit-prep-brief.md`，以及部署报告和中文说明。内部审阅不是第三方审计。
+- `frontend/`: the current Chinese UI (Vite, React, wagmi, viem). This is the frontend in use; do not overwrite it with older UI from a zip archive.
+- `contracts/`: `XLottery.sol`, test token `MockERC20.sol`, local `MockVRFCoordinator.sol`, and `contracts/test/FeeOnTransferERC20.sol`.
+- `backend/` and `backend-index.js`: Node backend. Default `X_CLIENT_MODE=mock`—does not call `api.x.com` or `api.twitter.com`.
+- `test/`: Hardhat tests covering the contracts, backend, local demo, and X API client mocks.
+- `scripts/`: deploy, local demo, testnet flow, and VRF helper scripts.
+- Docs: `DEPLOY.md`, `PRODUCTION-RUNBOOK.md`, `X-API-integration-notes.md`, `internal-security-review.md`, `audit-prep-brief.md`, plus deploy reports and design notes. The internal review is not a third-party audit.
 
-`contracts/XLottery.sol` 与 Sourcify 上 Base Sepolia 部署的 exact match 一致，压缩包里的同名文件也一致，因此没有改动。`contracts/MockERC20.sol` 保留的是已部署 Mock USDC 的 Sourcify 源码（构造函数会给部署者铸造初始供应量）。压缩包里的版本没有这段铸造，参数名也不同，没有覆盖。
+`contracts/XLottery.sol` matches the Sourcify exact match for the Base Sepolia deployment (and the same file in the archive), so it was not changed. `contracts/MockERC20.sol` keeps the deployed Mock USDC Sourcify source (constructor mints an initial supply to the deployer). The archive version lacks that mint and uses different parameter names, so it was not overwritten.
 
-## 现在能做什么
+## What you can do now
 
-前端连上钱包后可以浏览和创建活动，批准并按奖金 100% 质押，查看状态，在本机整理演示名单，由已授权后端提交 Merkle 快照并请求 Chainlink VRF，再带证明写回中奖地址，然后转账、标记发放、提出争议、取消或退回剩余质押。
+With a wallet connected, the frontend can browse and create campaigns, approve and stake 100% of the prize, view status, assemble a demo participant list locally, have an authorized backend submit a Merkle snapshot and request Chainlink VRF, write winners back with proofs, then transfer, mark distributed, raise disputes, cancel, or refund remaining stake.
 
-资格勾选和「用 X 登录」只存在这台浏览器里。登录按钮是关闭的，不会请求 X 的 API，也不会显示成验证成功。页面不会代你点赞、关注或转发。
+Eligibility checkboxes and “Sign in with X” exist only in this browser. The login button is disabled—it does not call X APIs and is not shown as verified. The page will not like, follow, or repost on your behalf.
 
-后端在 mock 模式下可以用预先准备的名单做绑定和快照。`backend.env.example` 和 `backend/base-sepolia.env.example` 里的 Bearer、OAuth 和私钥都是空的。
+In mock mode the backend can bind and snapshot from a prepared list. Bearer, OAuth, and private-key fields in `backend.env.example` and `backend/base-sepolia.env.example` are empty.
 
-## 现在没有的
+## What is not here
 
-- 没有实时的 Sign in with X，也没有可用的 X API 凭证
-- 没有把点赞、关注、回复或 Premium 状态做成已核验结果
-- 不是生产部署，也不是 X 批准过的产品
-- 没有第三方安全审计。`internal-security-review.md` 只是内部审阅
+- No live Sign in with X, and no usable X API credentials
+- No verified likes, follows, replies, or Premium status
+- Not a production deployment, and not an X-approved product
+- No third-party security audit. `internal-security-review.md` is an internal review only
 
-## 已部署的 Base Sepolia 合约
+## Deployed Base Sepolia contracts
 
-| 项目 | 值 |
+| Item | Value |
 | --- | --- |
-| 链 | Base Sepolia，链 ID `84532` |
+| Chain | Base Sepolia, chain ID `84532` |
 | RPC | `https://sepolia.base.org` |
 | XLottery | `0xE7C14bBd5499eC670597E6D09Fc1028661ae73FB` |
-| Mock USDC | `0xBc1787A69f14D8D6E75A5eeE16F3Fc98a8b6F448`（6 位小数，测试网可 `mint`） |
+| Mock USDC | `0xBc1787A69f14D8D6E75A5eeE16F3Fc98a8b6F448` (6 decimals; mintable on testnet) |
 
-浏览器访问官方 RPC 时会自带 User-Agent。脚本直接请求时如果遇到 403，加上浏览器 User-Agent，或换成别的 Base Sepolia RPC。
+Browsers hitting the official RPC send a User-Agent by default. Scripts that call it directly may get 403—add a browser User-Agent, or use another Base Sepolia RPC.
 
-当前这份部署把 `requireWinnerProofs` 打开了，挑战期和争议窗口也被缩短过。以链上读数为准，不要把它们当成生产参数。更完整的部署记录见 `Base-Sepolia-deploy-report.md` 和 `DEPLOY.md`。
+This deployment has `requireWinnerProofs` enabled, and the challenge and dispute windows were shortened. Treat on-chain reads as source of truth; do not treat these as production parameters. Fuller deploy notes are in `Base-Sepolia-deploy-report.md` and `DEPLOY.md`.
 
-## 运行前端
+## Run the frontend
 
 ```bash
 cd frontend
@@ -51,13 +51,13 @@ npm install
 npm run dev
 ```
 
-开发服务器监听 `43127`。不创建 `.env` 也会连到上面的公开测试网地址。需要改地址时，复制 `frontend/.env.example` 为只留在本机的 `frontend/.env.local`。不要提交 `.env` 或 `.env.local`。
+The dev server listens on `43127`. Without creating a `.env`, it still connects to the public testnet addresses above. To override addresses, copy `frontend/.env.example` to a machine-local `frontend/.env.local`. Do not commit `.env` or `.env.local`.
 
-`VITE_ENABLE_LOCAL_ACCOUNTS` 在示例配置里是 `false`。只有同时把它设成 `true` 且 `VITE_CHAIN_ID=31337` 时，才会注册 `frontend/src/wallet/localAccounts.js` 里的 Hardhat 公开演示账户。那个文件只有文档中公开的本地私钥。
+`VITE_ENABLE_LOCAL_ACCOUNTS` is `false` in the example config. Local Hardhat demo accounts from `frontend/src/wallet/localAccounts.js` are registered only when that flag is `true` and `VITE_CHAIN_ID=31337`. That file holds only the publicly documented local private keys.
 
-## 运行合约测试和后端
+## Run contract tests and the backend
 
-在仓库根目录：
+From the repo root:
 
 ```bash
 npm install
@@ -65,6 +65,6 @@ npm test
 npm run backend
 ```
 
-根目录 `.env.example` 里的 `PRIVATE_KEY` 是空的。复制成 `.env` 之后再在本机填写，不要提交。后端示例保持 `X_CLIENT_MODE=mock`。测试网后端示例见 `backend/base-sepolia.env.example`，用 `npm run backend:base-sepolia` 启动，同样默认不访问 X。
+`PRIVATE_KEY` in the root `.env.example` is empty. Copy to `.env`, fill locally, and do not commit. Backend examples keep `X_CLIENT_MODE=mock`. For the testnet backend example see `backend/base-sepolia.env.example` and start with `npm run backend:base-sepolia`—still no live X access by default.
 
-`npm run local:setup` 会写 `frontend/.env.local`，合约地址变量名是 `VITE_XLOTTERY_ADDRESS`，和当前前端一致。这些脚本只写本地环境文件，不会替换 `frontend/src`。
+`npm run local:setup` writes `frontend/.env.local` with contract address variable `VITE_XLOTTERY_ADDRESS`, matching the current frontend. Those scripts only write local env files; they do not replace `frontend/src`.

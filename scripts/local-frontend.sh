@@ -36,4 +36,4 @@ echo
 echo "Start the UI with: npm run frontend:dev"
 echo "Open http://127.0.0.1:43127 and connect a local Hardhat demo account"
 echo "After you create and stake a lottery, run: npm run local:demo"
-echo "Or use the in-page 「一键模拟快照并开奖」 control. Do not copy the root .env into frontend/."
+echo "Or use the in-page \"One-click mock snapshot and draw\" control. Do not copy the root .env into frontend/."

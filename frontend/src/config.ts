@@ -24,5 +24,5 @@ export const chainLabel =
   appConfig.chainId === 84532
     ? "Base Sepolia"
     : appConfig.chainId === 31337
-      ? "本地 Hardhat"
-      : `链 ${appConfig.chainId}`
+      ? "Local Hardhat"
+      : `Chain ${appConfig.chainId}`

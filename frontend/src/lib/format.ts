@@ -1,19 +1,19 @@
 import { formatUnits, type Address } from "viem"
 
 export const STATUS_LABELS = [
-  "已创建",
-  "已质押",
-  "快照已锁定",
-  "等待随机数",
-  "已开奖",
-  "已标记发放",
-  "争议中",
-  "已补偿结案",
-  "已取消",
+  "Created",
+  "Staked",
+  "Snapshot locked",
+  "Awaiting randomness",
+  "Drawn",
+  "Marked paid",
+  "In dispute",
+  "Resolved with payout",
+  "Cancelled",
 ] as const
 
 export function statusLabel(status: number) {
-  return STATUS_LABELS[status] ?? `未知状态 ${status}`
+  return STATUS_LABELS[status] ?? `Unknown status ${status}`
 }
 
 export function shortAddress(value: string) {
@@ -31,7 +31,7 @@ export function formatToken(amount: bigint, decimals: number, symbol: string) {
 export function formatWhen(unixSeconds: bigint | number) {
   const ms = Number(unixSeconds) * 1000
   if (!Number.isFinite(ms) || ms <= 0) return "—"
-  return new Intl.DateTimeFormat("zh-CN", {
+  return new Intl.DateTimeFormat("en-US", {
     dateStyle: "medium",
     timeStyle: "short",
   }).format(new Date(ms))
@@ -40,16 +40,16 @@ export function formatWhen(unixSeconds: bigint | number) {
 export function formatDuration(seconds: bigint | number) {
   const total = Number(seconds)
   if (!Number.isFinite(total) || total < 0) return "—"
-  if (total < 90) return `${Math.round(total)} 秒`
-  if (total < 3600) return `${Math.round(total / 60)} 分钟`
-  if (total < 86400) return `${Math.round(total / 3600)} 小时`
-  return `${Math.round(total / 86400)} 天`
+  if (total < 90) return `${Math.round(total)}s`
+  if (total < 3600) return `${Math.round(total / 60)} min`
+  if (total < 86400) return `${Math.round(total / 3600)} hr`
+  return `${Math.round(total / 86400)} day${Math.round(total / 86400) === 1 ? "" : "s"}`
 }
 
 export function remaining(until: number) {
   const delta = until - Math.floor(Date.now() / 1000)
-  if (delta <= 0) return "已到时间"
-  return `还剩 ${formatDuration(delta)}`
+  if (delta <= 0) return "Time reached"
+  return `${formatDuration(delta)} left`
 }
 
 export function isZeroAddress(value: Address) {

@@ -121,8 +121,8 @@ async function main() {
   console.log("Mock VRF:", await mockVrf.getAddress());
   console.log("Wrote", envPath);
   console.log("Next: npm run frontend:dev  (do not copy the root .env into frontend/)");
-  console.log("Open http://127.0.0.1:5173 and connect 本地组织者 #0");
-  console.log("After staking, run: npm run local:demo    or use the in-page 一键模拟快照并开奖 button");
+  console.log("Open http://127.0.0.1:5173 and connect local organizer #0");
+  console.log("After staking, run: npm run local:demo    or use the in-page \"One-click mock snapshot and draw\" button");
 }
 
 main()

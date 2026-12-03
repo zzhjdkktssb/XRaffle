@@ -18,7 +18,7 @@ function hashPair(left: Hex, right: Hex): Hex {
 
 export function merkleRootAndProofs(accounts: readonly Address[]) {
   const unique = [...new Set(accounts.map((account) => getAddress(account)))]
-  if (unique.length === 0) throw new Error("名单是空的")
+  if (unique.length === 0) throw new Error("The roster is empty")
   const leaves = unique.map(participantLeaf)
   const layers: Hex[][] = [leaves]
   while (layers[layers.length - 1].length > 1) {

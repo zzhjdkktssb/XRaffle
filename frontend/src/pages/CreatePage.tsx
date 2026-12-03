@@ -37,7 +37,7 @@ export function CreatePage() {
     event.preventDefault()
     setError(undefined)
     if (!isConnected || !address) {
-      setError(new Error("先连接举办方钱包。"))
+      setError(new Error("Connect the organizer wallet first."))
       return
     }
     if (!postId.trim()) {
@@ -51,7 +51,7 @@ export function CreatePage() {
     const winnerCount = Number(winners)
     const prizeNumber = Number(prize)
     if (!Number.isInteger(winnerCount) || winnerCount < 1) {
-      setError(new Error("中奖人数要是大于 0 的整数。"))
+      setError(new Error("Winner count must be an integer greater than 0."))
       return
     }
     if (!Number.isFinite(prizeNumber) || prizeNumber <= 0) {
@@ -73,7 +73,7 @@ export function CreatePage() {
         args: [postId.trim(), prizeValue, token, BigInt(unix), BigInt(winnerCount)],
       })
       setHash(txHash)
-      if (!client) throw new Error("读节点还没准备好")
+      if (!client) throw new Error("The RPC client is not ready yet")
       const receipt = await client.waitForTransactionReceipt({ hash: txHash })
       let createdId: bigint | undefined
       for (const log of receipt.logs) {
@@ -96,37 +96,42 @@ export function CreatePage() {
   return (
     <div className="mx-auto max-w-xl space-y-4">
       <div>
-        <h1 className="font-display text-3xl">创建一场赠奖</h1>
+        <h1 className="font-display text-3xl">Create a giveaway</h1>
         <p className="mt-2 text-sm leading-6 text-muted-foreground">
-          创建本身不转账。下一步要在详情页批准并质押与奖金相同的代币，合约会锁住 100%。
+          Creating does not transfer tokens. Next, approve and stake the same amount as the prize on the detail page;
+          the contract locks 100%.
         </p>
       </div>
       {!isConnected ? (
         <Alert>
-          <AlertTitle>还没连接钱包</AlertTitle>
-          <AlertDescription>连接举办方钱包后才能签名。现在也可以先把表单填好。</AlertDescription>
+          <AlertTitle>Wallet not connected</AlertTitle>
+          <AlertDescription>
+            Connect the organizer wallet to sign. You can still fill in the form first.
+          </AlertDescription>
         </Alert>
       ) : null}
       <Card>
         <CardHeader>
-          <CardTitle>活动条件</CardTitle>
-          <CardDescription>帖子 ID 只记在链上，页面不会拿它去请求 X。</CardDescription>
+          <CardTitle>Raffle terms</CardTitle>
+          <CardDescription>
+            The post ID is stored on-chain only. This page will not use it to call X.
+          </CardDescription>
         </CardHeader>
         <CardContent>
           <form className="space-y-4" onSubmit={onSubmit}>
             <div className="space-y-2">
-              <Label htmlFor="post">X 帖子 ID</Label>
+              <Label htmlFor="post">X post ID</Label>
               <Input
                 id="post"
                 value={postId}
                 onChange={(event) => setPostId(event.target.value)}
-                placeholder="例如 1234567890123456789"
+                placeholder="e.g. 1234567890123456789"
                 required
               />
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-2">
-                <Label htmlFor="prize">宣称奖金（{appConfig.stakeSymbol}）</Label>
+                <Label htmlFor="prize">Declared prize ({appConfig.stakeSymbol})</Label>
                 <Input
                   id="prize"
                   inputMode="decimal"
@@ -136,7 +141,7 @@ export function CreatePage() {
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="winners">中奖人数</Label>
+                <Label htmlFor="winners">Number of winners</Label>
                 <Input
                   id="winners"
                   inputMode="numeric"
@@ -147,7 +152,7 @@ export function CreatePage() {
               </div>
             </div>
             <div className="space-y-2">
-              <Label htmlFor="when">开奖时间</Label>
+              <Label htmlFor="when">Draw time</Label>
               <Input
                 id="when"
                 type="datetime-local"
@@ -157,14 +162,15 @@ export function CreatePage() {
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="token">质押代币</Label>
+              <Label htmlFor="token">Stake token</Label>
               <Input id="token" value={token} onChange={(event) => setToken(event.target.value)} />
               <p className="text-xs text-muted-foreground">
-                示例环境默认是可铸造的测试币 {appConfig.stakeSymbol}，6 位小数。换成别的代币时，小数位仍按环境变量 {appConfig.stakeDecimals} 计算。
+                The sample environment defaults to mintable test token {appConfig.stakeSymbol} with 6 decimals. If you
+                switch tokens, decimals are still taken from the environment as {appConfig.stakeDecimals}.
               </p>
             </div>
             <Button type="submit" size="lg" disabled={busy}>
-              {busy ? "等待钱包和链上确认…" : "创建并上链"}
+              {busy ? "Waiting for wallet and confirmation…" : "Create on-chain"}
             </Button>
           </form>
         </CardContent>
@@ -172,7 +178,7 @@ export function CreatePage() {
       <TxNotice hash={hash} error={error ? new Error(explainError(error)) : undefined} pending={busy} />
       <p className="text-sm">
         <Link className="underline" to="/">
-          返回活动列表
+          Back to raffle list
         </Link>
       </p>
     </div>

@@ -32,24 +32,28 @@ export function HomePage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="font-display text-3xl sm:text-4xl">正在进行和已经结束的赠奖</h1>
+          <h1 className="font-display text-3xl sm:text-4xl">Open and finished giveaways</h1>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">
-            每场活动对应一条 X 帖子。举办方先把奖金全额锁进合约，授权后端再提交参与者快照。随机数来自 Chainlink VRF，中奖地址由已授权后端写回链上。
+            Each raffle maps to an X post. The organizer locks the full prize in the contract, then an authorized
+            backend submits the participant snapshot. Randomness comes from Chainlink VRF, and winners are written
+            back on-chain by the authorized backend.
           </p>
         </div>
         <Button asChild size="lg">
-          <Link to="/create">创建活动</Link>
+          <Link to="/create">Create raffle</Link>
         </Button>
       </div>
 
       {next.isPending ? <LoadingCards /> : null}
       {next.error ? (
         <Alert variant="destructive">
-          <AlertTitle>读不到合约</AlertTitle>
+          <AlertTitle>Could not read the contract</AlertTitle>
           <AlertDescription>
-            没能从 {appConfig.rpcUrl} 读到活动数量。官方 Base Sepolia 节点有时会拒绝没有浏览器标识的请求；在浏览器里一般可以。也可以在环境变量里换一个 RPC。
+            Failed to read the raffle count from {appConfig.rpcUrl}. Official Base Sepolia nodes sometimes reject
+            requests without a browser user agent; they usually work in the browser. You can also point at another RPC
+            via environment variables.
             <Button className="mt-3" variant="outline" onClick={() => next.refetch()}>
-              重试
+              Retry
             </Button>
           </AlertDescription>
         </Alert>
@@ -57,20 +61,21 @@ export function HomePage() {
       {count === 0 ? (
         <Card>
           <CardHeader>
-            <CardTitle>还没有活动</CardTitle>
+            <CardTitle>No raffles yet</CardTitle>
           </CardHeader>
           <CardContent className="text-sm leading-6 text-muted-foreground">
-            合约里的下一场编号还是 0。连接钱包后可以创建第一场。参与者不会在这里付款。
+            The next raffle id on the contract is still 0. Connect a wallet to create the first one. Participants do
+            not pay here.
           </CardContent>
         </Card>
       ) : null}
       {lotteries.isPending && ids.length > 0 ? <LoadingCards /> : null}
       {lotteries.error ? (
         <Alert variant="destructive">
-          <AlertTitle>活动列表没有加载完</AlertTitle>
+          <AlertTitle>Raffle list failed to load</AlertTitle>
           <AlertDescription>
             <Button variant="outline" onClick={() => lotteries.refetch()}>
-              重试
+              Retry
             </Button>
           </AlertDescription>
         </Alert>
@@ -86,10 +91,10 @@ export function HomePage() {
               <Card className="transition-colors hover:bg-muted/40">
                 <CardContent className="flex flex-wrap items-center gap-3 py-4">
                   <div className="min-w-0 flex-1">
-                    <p className="text-xs text-muted-foreground">第 {id} 场</p>
+                    <p className="text-xs text-muted-foreground">Raffle #{id}</p>
                     <p className="truncate font-medium">{lottery.xPostId}</p>
                     <p className="mt-1 text-xs text-muted-foreground">
-                      举办方 {shortAddress(lottery.organizer)} · 开奖 {formatWhen(lottery.drawTime)}
+                      Organizer {shortAddress(lottery.organizer)} · Draw {formatWhen(lottery.drawTime)}
                     </p>
                   </div>
                   <div className="text-right">
@@ -105,7 +110,7 @@ export function HomePage() {
         })}
       </div>
       {count !== undefined && count > 50 ? (
-        <p className="text-sm text-muted-foreground">只显示最近 50 场。更早的场次可以用编号直接打开。</p>
+        <p className="text-sm text-muted-foreground">Showing the latest 50 raffles. Older ones can be opened by id.</p>
       ) : null}
     </div>
   )
