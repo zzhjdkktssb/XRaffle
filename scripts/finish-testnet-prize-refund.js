@@ -58,6 +58,10 @@ async function readState(lottery, provider) {
 }
 
 async function main() {
+  throw new Error(
+    "Refusing to run. This script targeted the pre-fix deployment, where marking prizes distributed then refunded the full stake. " +
+      "Unclaimed stake can now be refunded only after the claim deadline and the dispute window, and only for the remainder."
+  );
   const net = await hre.ethers.provider.getNetwork();
   if (Number(net.chainId) !== 84532) {
     throw new Error("Refusing: expected Base Sepolia 84532, got " + net.chainId.toString());

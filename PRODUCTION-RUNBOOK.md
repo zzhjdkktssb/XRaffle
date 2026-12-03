@@ -26,22 +26,25 @@
 |------|------------------------|----------------------|------------|
 | `challengePeriod` | 24 hours | 30 seconds | **24 hours**（或更长） |
 | `disputeWindow` | 7 days | 1 hour | **7 days**（或更长） |
-| `disputeBondAmount` | 0 | 0 | 按产品决定的非零质押代币数量（防止无聊争议） |
+| `disputeBondAmount` | 1（最小单位） | 0（旧部署） | 非零，示例为 `1000000` 个最小单位；每场创建时快照，之后改全局值不影响进行中的活动 |
+| `claimPeriod` | 7 days | 旧部署没有此字段 | **7 days**。未领取质押要等争议窗口和领取期都结束 |
 | `resolutionDelay` | 0 | 0 | 建议至少 **24 hours** 时间锁 |
-| `requireWinnerProofs` | false | **true**（演示已打开） | **保持 true** |
-| `vrfFulfillmentTimeout` | 7 days | 7 days | 保持 ≥ 1 hour，建议 7 days |
-| `nativePayment` | false → 部署后已设为 true | true | 按订阅资金选择；当前订阅用原生 ETH |
-| `authorizedBackends` | 空，后改为部署者 | 部署者 | 专用后端地址；撤销测试用部署者（若不再使用） |
-| `guardian` / `treasury` | 部署者 | 部署者 | 独立的运维/金库地址 |
-| `council` / `councilThreshold` | 部署者 1-of-1 | 部署者 1-of-1 | 多人理事会与合理阈值（例如 2-of-3） |
+| 中奖证明 | 始终必须 | 旧部署可关闭 | **没有关闭开关**。证明必须对上 VRF 算出的下标 |
+| `callbackGasLimit` | 200000 | 旧部署未设上下限 | 100000 到 2500000 |
+| `vrfFulfillmentTimeout` | 7 days | 7 days | 1 hour 到 30 days，建议 7 days |
+| `nativePayment` | false | 旧部署后来设为 true | 按订阅资金选择 |
+| `authorizedBackends` | 空 | 部署者 | 与 owner、guardian、treasury 都不相同的后端地址 |
+| `guardian` / `treasury` | 未单独设置 | 部署者 | 彼此不同，也不同于 owner 和后端 |
+| `council` / `councilThreshold` | 部署者 1-of-1 | 部署者 1-of-1 | 至少 2-of-3。脚本会拒绝更低的配置 |
+| `allowedStakeTokens` | 白名单默认开启 | 旧部署没有白名单 | 只允许要使用的稳定币 |
 
-`setChallengePeriod` 与 `setDisputeParams` **没有链上下限**。owner 密钥一旦泄露，可以把窗口改回 0。上线后应把 owner 迁到多签，并尽量减少再改窗口。
+创建一场活动时，挑战期、争议窗口、争议保证金、领取期和时间锁会写进这场活动，之后再改全局参数不会追溯。快照提交之后，举办方和 owner 都不能单方面取消；随机数超时，或理事会决议，才可以取消。中奖者调用 `claim`。owner 应迁到多签。代码不能代替多签部署。
 
 ## 方式 A：准备好配置后跑脚本（推荐）
 
 1. 复制 `launch-defaults.example.json` 为 `launch-defaults.json`（不要提交含真实运维地址的文件，若其中有密钥更不能提交）。
 2. 填入真实的 `authorizedBackend`、`guardian`、`treasury`、`council`、`councilThreshold`、`disputeBondAmount`、`resolutionDelaySeconds`。零地址会被脚本拒绝。
-3. 脚本要求挑战期和争议窗口都至少 24 小时，并会把 `requireWinnerProofs` 设为配置值（示例里是 `true`）。
+3. 脚本要求挑战期至少 24 小时、争议窗口至少 72 小时、领取期至少 24 小时、保证金至少 1、理事会至少 2-of-3，并且 owner、后端、guardian、treasury 四个地址互不相同。中奖证明不能关闭。
 4. 只在确认后执行：
 
 ```bash
@@ -56,29 +59,30 @@ APPLY_LAUNCH_DEFAULTS=YES LAUNCH_DEFAULTS_PATH=./launch-defaults.json \
 用 owner 账户（区块浏览器或已连接的 Hardhat 控制台）调用：
 
 1. `setChallengePeriod(86400)`
-2. `setDisputeParams(604800, <bondAmount>, <resolutionDelay>)`
-3. `setRequireWinnerProofs(true)`
-4. `setAuthorizedBackend(<productionBackend>, true)`，必要时 `setAuthorizedBackend(<testnetDeployer>, false)`
-5. `setGuardian(<guardian>)`、`setTreasury(<treasury>)`
-6. `setCouncil([<member1>, <member2>, ...], <threshold>)`
-7. 若要把 ConfirmedOwner 迁到多签：按 Chainlink `ConfirmedOwner` 的两步转移（`transferOwnership` / `acceptOwnership`），先在测试网演练。
+2. `setDisputeParams(604800, <nonZeroBond>, <resolutionDelay>)`
+3. `setClaimPeriod(604800)`、`setCallbackGasLimit(200000)`、`setVrfFulfillmentTimeout(604800)`
+4. `setStakeTokenAllowed(<stablecoin>, true)`
+5. `setAuthorizedBackend(<productionBackend>, true)`，必要时 `setAuthorizedBackend(<testnetDeployer>, false)`
+6. `setGuardian(<guardian>)`、`setTreasury(<treasury>)`，三个地址与 owner、后端都不同
+7. `setCouncil([<member1>, <member2>, <member3>], 2)`
+8. 若要把 ConfirmedOwner 迁到多签：按 Chainlink `ConfirmedOwner` 的两步转移（`transferOwnership` / `acceptOwnership`），先在测试网演练。
 
 ## 后端与 X API
 
-- 现在没有真实 X API Bearer。测试网后端默认 `X_CLIENT_MODE=mock`。
-- 以后接入真数据：在 `backend/.env`（已 gitignore）写入 `X_BEARER_TOKEN`，设 `X_CLIENT_MODE=live`，切勿提交该文件，也切勿把 Bearer 或私钥放进 `frontend/.env.local`。
-- 钱包绑定消息必须带 `BIND_CHAIN_ID=84532`（或主网的对应 chainId），以防跨链重放。用户需要签名绑定消息后，后端才会把 X 用户映射到钱包。
-- 快照与开奖依赖**受信任的授权后端**：后端提交 Merkle 根，并在 VRF 回调后调用 `setWinnersWithProofs`。
+- 未设置 `X_CLIENT_MODE` 时后端会直接失败，不会静默改用 mock。显式 `X_CLIENT_MODE=mock` 在 `NODE_ENV=production` 时也会被拒绝。
+- 接入真数据时，在已 gitignore 的 `backend/.env` 写入 `X_BEARER_TOKEN` 和 OAuth client id，设 `X_CLIENT_MODE=live`。不要提交该文件，也不要把 Bearer 或私钥放进前端环境文件。本仓库不调用线上 `api.x.com`。
+- 登录的 `state` 和 PKCE `code_verifier` 只留在服务端。绑定 nonce 由服务端签发并会过期。不要相信调用方自己传来的 `authenticatedUser`。
+- 快照不完整、回复搜索超出 7 天、或 Premium 状态超过 TTL 时，后端拒绝提交。授权后端只提交 Merkle 根。中奖证明可以由任何人提交，但名次必须等于链上从随机数算出的下标。
 
 ## 质押代币
 
 - 演示用 Mock USDC 可被任何人 mint，不能用于生产。
-- 生产应使用相应网络的官方 USDC（或已审计的稳定币），并确认不是 fee-on-transfer 代币（合约会拒绝实收不足的转入）。
+- 生产应使用相应网络的官方 USDC（或已审计的稳定币），先 `setStakeTokenAllowed`，并确认不是 fee-on-transfer 代币（合约会拒绝实收不足的转入）。
 - 官方 Base Sepolia USDC：`0x036CbD53842c5426634e7929541eC2318f3dCF7e`。本轮部署者余额为 0，也没有铸币权限，故未用于演示。
 
 ## 上线前仍必须由外部完成的事项
 
-- 取得真实 X API Bearer，并用真实蓝 V 互动做一次绑定与快照演练。
-- 需要用户签名的操作：钱包绑定、组织者质押/标记发奖/退款、参与者争议等。
-- 委托**独立的第三方审计公司**完成正式审计（本仓库的内部审阅不算）。
-- 准备主网密钥、主网 VRF 订阅、主网稳定币，再考虑主网部署。
+- 取得真实 X API Bearer 和 OAuth 凭证，并用真实互动做一次绑定与快照演练。代码里没有这些凭证。
+- 把 owner 迁到多签，理事会至少 2-of-3，treasury、guardian、后端地址彼此分开。这些地址要由运营方部署，不能写死在仓库里。
+- 委托**独立的第三方审计公司**完成正式审计。本仓库的内部审阅和这次修复都不是那份审计。
+- 准备主网密钥、主网 VRF 订阅、主网稳定币，再考虑主网部署。不要用这份代码直接对主网发交易。

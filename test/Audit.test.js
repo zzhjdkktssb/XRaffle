@@ -6,6 +6,8 @@ const path = require("path");
 
 const { LotteryBackend } = require("../backend/lotteryBackend");
 const { BindingService, MemoryBindingStore, mockAuthenticatedXUser } = require("../backend/bindings");
+const { allowToken, submitTree, finalizeWinners, warp, buildStandardTree } = require("./helpers/flow");
+const { getXLotteryFactory } = require("../scripts/lib/linkXLottery");
 
 const VRF_MOCK_BASE_FEE = ethers.parseEther("0.1");
 const VRF_MOCK_GAS_PRICE = 1_000_000_000n;
@@ -50,7 +52,7 @@ async function deployVrfMockAndLottery(owner, options = {}) {
 
   await mockVRF.connect(owner).fundSubscription(subscriptionId, VRF_MOCK_FUND);
 
-  const XLottery = await ethers.getContractFactory("XLottery");
+  const XLottery = await getXLotteryFactory();
   const lottery = await XLottery.deploy(await mockVRF.getAddress(), subscriptionId, ethers.ZeroHash);
   await lottery.waitForDeployment();
   await mockVRF.connect(owner).addConsumer(subscriptionId, await lottery.getAddress());
@@ -73,7 +75,7 @@ describe("XLottery audit hardening", function () {
     const drawTime = (await ethers.provider.getBlock("latest")).timestamp + 100;
     await lottery
       .connect(organizer)
-      .createLottery("audit", prize(), await mockUSDC.getAddress(), drawTime, winnerCount);
+      .createLottery(String(3000 + lotteryId), prize(), await mockUSDC.getAddress(), drawTime, winnerCount);
 
     const helper = new LotteryBackend({
       provider: ethers.provider,
@@ -81,19 +83,17 @@ describe("XLottery audit hardening", function () {
       lotteryAddress: await lottery.getAddress(),
     });
     const addresses = participants || (winnerCount === 1 ? [winner.address] : [winner.address, secondWinner.address]);
-    const treeData = helper.generateMerkleTree(addresses);
+    const treeData = buildStandardTree(addresses);
 
     await lottery.connect(organizer).stakeForLottery(lotteryId);
-    await lottery.connect(backend).submitParticipantsRoot(lotteryId, treeData.root);
-    await ethers.provider.send("evm_increaseTime", [challengePeriod + 1]);
-    await ethers.provider.send("evm_mine");
+    await submitTree(lottery, backend, lotteryId, addresses);
+    await warp(challengePeriod + 1);
     await lottery.lockSnapshot(lotteryId);
     await lottery.requestDraw(lotteryId);
     const requestId = await mockVRF.lastRequestId();
     await mockVRF.fulfillRandomWordsWithOverride(requestId, await lottery.getAddress(), [99]);
     if (setWinners) {
-      const chosen = addresses.slice(0, winnerCount);
-      await lottery.connect(backend).setWinners(lotteryId, chosen);
+      await finalizeWinners(lottery, lotteryId, treeData);
     }
     return { lotteryId, treeData, addresses, helper };
   }
@@ -113,6 +113,7 @@ describe("XLottery audit hardening", function () {
     await mockUSDC.connect(winner).approve(await lottery.getAddress(), ethers.MaxUint256);
     await mockUSDC.mint(stranger.address, ethers.parseUnits("10000", 6));
     await mockUSDC.connect(stranger).approve(await lottery.getAddress(), ethers.MaxUint256);
+    await allowToken(lottery, owner, mockUSDC);
   });
 
   it("keeps the stake locked until the dispute window closes after prizes are marked distributed", async function () {
@@ -133,7 +134,7 @@ describe("XLottery audit hardening", function () {
 
   it("does not allow a listed winner list to be overwritten", async function () {
     const { lotteryId } = await runThroughDraw();
-    await expect(lottery.connect(backend).setWinners(lotteryId, [stranger.address])).to.be.revertedWith(
+    await expect(lottery.setWinnersWithProofs(lotteryId, [stranger.address], [[]])).to.be.revertedWith(
       "Winners already set"
     );
     expect(await lottery.getWinners(lotteryId)).to.deep.equal([winner.address]);
@@ -141,68 +142,55 @@ describe("XLottery audit hardening", function () {
 
   it("rejects setWinnersWithProofs for an address that is not in the Merkle snapshot", async function () {
     const { lotteryId, treeData, helper } = await runThroughDraw({ setWinners: false });
-    const bogusProof = helper.getProof(treeData.tree, winner.address);
     await expect(
-      lottery.connect(backend).setWinnersWithProofs(lotteryId, [stranger.address], [bogusProof])
-    ).to.be.revertedWith("Winner not in snapshot");
+      lottery.setWinnersWithProofs(lotteryId, [stranger.address], [[ethers.ZeroHash]])
+    ).to.be.revertedWith("Bad winner proof");
 
-    const goodProof = helper.getProof(treeData.tree, winner.address);
+    const goodProof = treeData.proofs[0];
     await expect(
-      lottery.connect(backend).setWinnersWithProofs(lotteryId, [winner.address], [goodProof])
+      lottery.connect(stranger).setWinnersWithProofs(lotteryId, [winner.address], [goodProof])
     ).to.emit(lottery, "WinnersDrawn");
     expect(await lottery.getWinners(lotteryId)).to.deep.equal([winner.address]);
   });
 
-  it("blocks proof-less setWinners once requireWinnerProofs is enabled", async function () {
-    await lottery.connect(owner).setRequireWinnerProofs(true);
-    const { lotteryId, treeData, helper } = await runThroughDraw({ setWinners: false });
-    await expect(lottery.connect(backend).setWinners(lotteryId, [winner.address])).to.be.revertedWith(
-      "Proofs required"
+  it("requires Merkle proofs and accepts them from any caller", async function () {
+    expect(await lottery.requireWinnerProofs()).to.equal(true);
+    const { lotteryId, treeData } = await runThroughDraw({ setWinners: false });
+    await expect(lottery.setWinnersWithProofs(lotteryId, [winner.address], [[ethers.ZeroHash]])).to.be.revertedWith(
+      "Bad winner proof"
     );
-    const proof = helper.getProof(treeData.tree, winner.address);
-    await lottery.connect(backend).setWinnersWithProofs(lotteryId, [winner.address], [proof]);
+    await lottery.setWinnersWithProofs(lotteryId, [winner.address], [treeData.proofs[0]]);
     expect(await lottery.getWinners(lotteryId)).to.deep.equal([winner.address]);
   });
 
-  it("debits stake when distributing a crypto prize and rejects payouts to a non-winner", async function () {
+  it("lets a winner claim a fixed share once and rejects a second claim", async function () {
     const { lotteryId } = await runThroughDraw();
-    const payout = ethers.parseUnits("40", 6);
+    const share = (await lottery.getLottery(lotteryId)).prizePerWinner;
 
-    await expect(
-      lottery.connect(stranger).distributeCryptoPrize(lotteryId, winner.address, payout)
-    ).to.be.revertedWith("Not authorized");
-    await expect(
-      lottery.connect(organizer).distributeCryptoPrize(lotteryId, stranger.address, payout)
-    ).to.be.revertedWith("Not a listed winner");
-
+    await expect(lottery.connect(stranger).claim(lotteryId)).to.be.revertedWith("Not a winner");
     const winnerBefore = await mockUSDC.balanceOf(winner.address);
-    await lottery.connect(organizer).distributeCryptoPrize(lotteryId, winner.address, payout);
-    expect(await mockUSDC.balanceOf(winner.address)).to.equal(winnerBefore + payout);
-    expect((await lottery.getLottery(lotteryId)).stakeAmount).to.equal(prize() - payout);
-
-    await expect(
-      lottery.connect(organizer).distributeCryptoPrize(lotteryId, winner.address, prize())
-    ).to.be.revertedWith("Insufficient stake");
+    await lottery.connect(winner).claim(lotteryId);
+    expect(await mockUSDC.balanceOf(winner.address)).to.equal(winnerBefore + share);
+    expect((await lottery.getLottery(lotteryId)).stakeAmount).to.equal(prize() - share);
+    await expect(lottery.connect(winner).claim(lotteryId)).to.be.revertedWith("Already claimed");
   });
 
-  it("rejects a zero-bond dispute from a stranger, but allows one after a bond is configured", async function () {
+  it("rejects a stranger without a roster proof even if the global bond changes later", async function () {
     const { lotteryId } = await runThroughDraw();
     await expect(lottery.connect(stranger).raiseDispute(lotteryId)).to.be.revertedWith(
       "Not eligible to dispute"
     );
-
-    const bond = ethers.parseUnits("3", 6);
-    await lottery.connect(owner).setDisputeParams(7 * 24 * 3600, bond, 0);
-    await expect(lottery.connect(stranger).raiseDispute(lotteryId)).to.emit(lottery, "DisputeRaised");
-    expect((await lottery.disputes(lotteryId)).raiser).to.equal(stranger.address);
-    expect((await lottery.disputes(lotteryId)).bond).to.equal(bond);
+    await lottery.connect(owner).setDisputeParams(7 * 24 * 3600, ethers.parseUnits("3", 6), 0);
+    await expect(lottery.connect(stranger).raiseDispute(lotteryId)).to.be.revertedWith("Not eligible to dispute");
+    await expect(lottery.connect(winner).raiseDispute(lotteryId)).to.emit(lottery, "DisputeRaised");
+    expect((await lottery.disputes(lotteryId)).bond).to.equal(1n);
   });
 
   it("lets the organizer cancel before the draw and recover the stake", async function () {
     const drawTime = (await ethers.provider.getBlock("latest")).timestamp + 3600;
     await lottery
       .connect(organizer)
-      .createLottery("cancel-me", prize(), await mockUSDC.getAddress(), drawTime, 1);
+      .createLottery("4001", prize(), await mockUSDC.getAddress(), drawTime, 1);
     await lottery.connect(organizer).stakeForLottery(0);
     const before = await mockUSDC.balanceOf(organizer.address);
 
@@ -220,11 +208,10 @@ describe("XLottery audit hardening", function () {
     const drawTime = (await ethers.provider.getBlock("latest")).timestamp + 100;
     await lottery
       .connect(organizer)
-      .createLottery("stuck", prize(), await mockUSDC.getAddress(), drawTime, 1);
+      .createLottery("4002", prize(), await mockUSDC.getAddress(), drawTime, 1);
     await lottery.connect(organizer).stakeForLottery(stuckId);
-    await lottery.connect(backend).submitParticipantsRoot(stuckId, ethers.keccak256(ethers.toUtf8Bytes("root")));
-    await ethers.provider.send("evm_increaseTime", [challengePeriod + 1]);
-    await ethers.provider.send("evm_mine");
+    await submitTree(lottery, backend, stuckId, [winner.address]);
+    await warp(challengePeriod + 1);
     await lottery.lockSnapshot(stuckId);
     await lottery.requestDraw(stuckId);
     expect((await lottery.getLottery(stuckId)).status).to.equal(STATUS.Drawing);
@@ -247,10 +234,11 @@ describe("XLottery audit hardening", function () {
     await feeToken.mint(organizer.address, ethers.parseUnits("10000", 6));
     await feeToken.connect(organizer).approve(await lottery.getAddress(), ethers.MaxUint256);
 
+    await allowToken(lottery, owner, feeToken);
     const drawTime = (await ethers.provider.getBlock("latest")).timestamp + 3600;
     await lottery
       .connect(organizer)
-      .createLottery("fee", prize(), await feeToken.getAddress(), drawTime, 1);
+      .createLottery("4003", prize(), await feeToken.getAddress(), drawTime, 1);
     await expect(lottery.connect(organizer).stakeForLottery(0)).to.be.revertedWith(
       "Fee-on-transfer tokens not supported"
     );
@@ -266,23 +254,24 @@ describe("XLottery audit hardening", function () {
     const drawTime = (await ethers.provider.getBlock("latest")).timestamp + 100;
     await lottery
       .connect(organizer)
-      .createLottery("root-overwrite", prize(), await mockUSDC.getAddress(), drawTime, 1);
+      .createLottery("4004", prize(), await mockUSDC.getAddress(), drawTime, 1);
     await lottery.connect(organizer).stakeForLottery(lotteryId);
 
-    const helper = new LotteryBackend({
-      provider: ethers.provider,
-      signer: backend,
-      lotteryAddress: await lottery.getAddress(),
-    });
-    const first = helper.generateMerkleTree([winner.address]);
-    await lottery.connect(backend).submitParticipantsRoot(lotteryId, first.root);
+    const first = buildStandardTree([winner.address]);
+    await submitTree(lottery, backend, lotteryId, [winner.address]);
     const firstTime = (await lottery.getLottery(lotteryId)).snapshotTime;
 
-    await ethers.provider.send("evm_increaseTime", [60]);
-    await ethers.provider.send("evm_mine");
+    await warp(60);
 
-    const second = helper.generateMerkleTree([secondWinner.address]);
-    await lottery.connect(backend).submitParticipantsRoot(lotteryId, second.root);
+    const second = buildStandardTree([secondWinner.address]);
+    const { rosterContentHash } = require("../backend/merkle");
+    await lottery.connect(backend).submitParticipantsRoot(
+      lotteryId,
+      second.root,
+      1,
+      "ipfs://replacement",
+      rosterContentHash(second.addresses)
+    );
     const after = await lottery.getLottery(lotteryId);
     expect(after.participantsRoot).to.equal(second.root);
     expect(after.snapshotTime).to.be.greaterThan(firstTime);
@@ -294,25 +283,25 @@ describe("XLottery audit hardening", function () {
 describe("Backend audit hardening", function () {
   it("rejects a bind message signed for a different chain or after expiry", async function () {
     const [user] = await ethers.getSigners();
-    const local = new BindingService(new MemoryBindingStore(), { chainId: 31337 });
+    const local = new BindingService(new MemoryBindingStore(), { chainId: 31337, allowTrustedUserFixture: true });
     const userOne = mockAuthenticatedXUser("1", { subscription_type: "Premium" });
     const { message } = local.createMessage({ address: user.address, authenticatedUser: userOne });
     expect(message).to.match(/chainId: 31337/);
     const signature = await user.signMessage(message);
-    expect(local.bind({ message, signature, authenticatedUser: userOne }).xUserId).to.equal("1");
+    expect((await local.bind({ message, signature, authenticatedUser: userOne })).xUserId).to.equal("1");
 
-    const foreign = new BindingService(new MemoryBindingStore(), { chainId: 84532 });
+    const foreign = new BindingService(new MemoryBindingStore(), { chainId: 84532, allowTrustedUserFixture: true });
     const userTwo = mockAuthenticatedXUser("2", { subscription_type: "Premium" });
     const { message: otherMsg } = foreign.createMessage({
       address: user.address,
       authenticatedUser: userTwo,
     });
     const otherSig = await user.signMessage(otherMsg);
-    expect(() => local.bind({ message: otherMsg, signature: otherSig, authenticatedUser: userTwo })).to.throw(
+    await expect(local.bind({ message: otherMsg, signature: otherSig, authenticatedUser: userTwo })).to.be.rejectedWith(
       "Bind message chainId mismatch"
     );
 
-    const expired = new BindingService(new MemoryBindingStore(), { chainId: 31337 });
+    const expired = new BindingService(new MemoryBindingStore(), { chainId: 31337, allowTrustedUserFixture: true });
     const userThree = mockAuthenticatedXUser("3", { subscription_type: "Premium" });
     const { message: oldMsg } = expired.createMessage({
       address: user.address,
@@ -320,7 +309,7 @@ describe("Backend audit hardening", function () {
       expiresAt: Math.floor(Date.now() / 1000) - 10,
     });
     const oldSig = await user.signMessage(oldMsg);
-    expect(() => expired.bind({ message: oldMsg, signature: oldSig, authenticatedUser: userThree })).to.throw(
+    await expect(expired.bind({ message: oldMsg, signature: oldSig, authenticatedUser: userThree })).to.be.rejectedWith(
       "Bind message expired"
     );
   });
@@ -336,10 +325,14 @@ describe("Backend audit hardening", function () {
       authorizeBackend: backendSigner,
     });
     await mockUSDC.connect(organizer).approve(await lottery.getAddress(), ethers.MaxUint256);
+    await allowToken(lottery, owner, mockUSDC);
 
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "x-lottery-snap-"));
     const snapPath = path.join(dir, "snapshots.json");
-    const bindings = new BindingService(new MemoryBindingStore(), { chainId: 31337 });
+    const bindings = new BindingService(new MemoryBindingStore(), {
+      chainId: 31337,
+      allowTrustedUserFixture: true,
+    });
     const xClient = {
       async fetchInteractions() {
         return [
@@ -355,7 +348,7 @@ describe("Backend audit hardening", function () {
     ]) {
       const authenticatedUser = mockAuthenticatedXUser(xUserId, { subscription_type: "Premium", username: xUserId });
       const { message } = bindings.createMessage({ address: signer.address, authenticatedUser });
-      bindings.bind({ message, signature: await signer.signMessage(message), authenticatedUser });
+      await bindings.bind({ message, signature: await signer.signMessage(message), authenticatedUser });
     }
 
     const first = new LotteryBackend({
@@ -370,9 +363,11 @@ describe("Backend audit hardening", function () {
     const drawTime = (await ethers.provider.getBlock("latest")).timestamp + 100;
     await lottery
       .connect(organizer)
-      .createLottery("persist", ethers.parseUnits("100", 6), await mockUSDC.getAddress(), drawTime, 1);
+      .createLottery("1001", ethers.parseUnits("100", 6), await mockUSDC.getAddress(), drawTime, 1);
     await lottery.connect(organizer).stakeForLottery(0);
-    await first.snapshotAndSubmit(0, "persist", "retweeted_by");
+    await ethers.provider.send("evm_increaseTime", [120]);
+    await ethers.provider.send("evm_mine");
+    await first.snapshotAndSubmit(0, "1001", "retweeted_by");
 
     await ethers.provider.send("evm_increaseTime", [25 * 3600]);
     await ethers.provider.send("evm_mine");

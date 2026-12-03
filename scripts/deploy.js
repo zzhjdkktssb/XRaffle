@@ -1,4 +1,5 @@
 const { ethers, network } = require("hardhat");
+const { getXLotteryFactory } = require("./lib/linkXLottery");
 
 /**
  * Official Base Sepolia Chainlink VRF v2.5 parameters.
@@ -112,7 +113,8 @@ async function main() {
   console.log("  Key Hash:", keyHash);
   console.log("  Request style: VRF v2.5 RandomWordsRequest (nativePayment default: false / LINK)");
 
-  const XLottery = await ethers.getContractFactory("XLottery");
+  const XLottery = await getXLotteryFactory();
+  console.log("XLotteryLogic:", XLottery.logicAddress);
   const lottery = await XLottery.deploy(vrfCoordinator, subscriptionId, keyHash);
   await lottery.waitForDeployment();
   const lotteryAddress = await lottery.getAddress();
@@ -124,6 +126,10 @@ async function main() {
     subscriptionId = localSubId.toString();
     console.log("[Local] Created and funded mock subscription:", subscriptionId);
     console.log("[Local] Added XLottery as consumer and updated subscriptionId.");
+    if (mockUsdcAddress) {
+      await (await lottery.setStakeTokenAllowed(mockUsdcAddress, true)).wait();
+      console.log("[Local] Allowed mock USDC as a stake token.");
+    }
   }
 
   console.log("\n=== Deployment Summary ===");

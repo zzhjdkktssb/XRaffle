@@ -1,5 +1,7 @@
 const { expect } = require("chai");
 const { ethers } = require("hardhat");
+const { allowToken, submitTree, finalizeWinners, warp, buildStandardTree } = require("./helpers/flow");
+const { getXLotteryFactory } = require("../scripts/lib/linkXLottery");
 
 const VRF_MOCK_BASE_FEE = ethers.parseEther("0.1");
 const VRF_MOCK_GAS_PRICE = 1_000_000_000n;
@@ -51,7 +53,7 @@ async function deployVrfMockAndLottery(owner, options = {}) {
 
   await mockVRF.connect(owner).fundSubscription(subscriptionId, VRF_MOCK_FUND);
 
-  const XLottery = await ethers.getContractFactory("XLottery");
+  const XLottery = await getXLotteryFactory();
   const lottery = await XLottery.deploy(await mockVRF.getAddress(), subscriptionId, ethers.ZeroHash);
   await lottery.waitForDeployment();
   await mockVRF.connect(owner).addConsumer(subscriptionId, await lottery.getAddress());
@@ -72,23 +74,20 @@ describe("XLottery security: pause and disputes", function () {
   async function runThroughDraw({ winnerCount = 1, setWinners = true } = {}) {
     const lotteryId = Number(await lottery.nextLotteryId());
     const drawTime = (await ethers.provider.getBlock("latest")).timestamp + 100;
+    const roster = winnerCount === 1 ? [winner.address] : [winner.address, organizer.address];
     await lottery
       .connect(organizer)
-      .createLottery("security", prize(), await mockUSDC.getAddress(), drawTime, winnerCount);
+      .createLottery(String(1000 + lotteryId), prize(), await mockUSDC.getAddress(), drawTime, winnerCount);
     await lottery.connect(organizer).stakeForLottery(lotteryId);
-    await lottery
-      .connect(backend)
-      .submitParticipantsRoot(lotteryId, ethers.keccak256(ethers.toUtf8Bytes("participants")));
-    await ethers.provider.send("evm_increaseTime", [challengePeriod + 1]);
-    await ethers.provider.send("evm_mine");
+    const tree = await submitTree(lottery, backend, lotteryId, roster);
+    await warp(challengePeriod + 1);
     await lottery.lockSnapshot(lotteryId);
     await lottery.requestDraw(lotteryId);
     const requestId = await mockVRF.lastRequestId();
     await mockVRF.fulfillRandomWordsWithOverride(requestId, await lottery.getAddress(), [424242]);
     expect((await lottery.getLottery(lotteryId)).status).to.equal(STATUS.Drawn);
     if (setWinners) {
-      const winners = winnerCount === 1 ? [winner.address] : [winner.address, organizer.address];
-      await lottery.connect(backend).setWinners(lotteryId, winners);
+      await finalizeWinners(lottery, lotteryId, tree);
     }
     return lotteryId;
   }
@@ -106,6 +105,7 @@ describe("XLottery security: pause and disputes", function () {
     await mockUSDC.connect(organizer).approve(await lottery.getAddress(), ethers.MaxUint256);
     await mockUSDC.mint(winner.address, ethers.parseUnits("10000", 6));
     await mockUSDC.connect(winner).approve(await lottery.getAddress(), ethers.MaxUint256);
+    await allowToken(lottery, owner, mockUSDC);
   });
 
   it("lets the owner or guardian pause, but only the owner can unpause", async function () {
@@ -119,7 +119,7 @@ describe("XLottery security: pause and disputes", function () {
     await expect(
       lottery
         .connect(organizer)
-        .createLottery("paused", prize(), await mockUSDC.getAddress(), drawTime, 1)
+        .createLottery("2001", prize(), await mockUSDC.getAddress(), drawTime, 1)
     ).to.be.revertedWithCustomError(lottery, "EnforcedPause");
 
     await expect(lottery.connect(guardian).unpause()).to.be.revertedWith("Only callable by owner");
@@ -129,7 +129,7 @@ describe("XLottery security: pause and disputes", function () {
     await expect(
       lottery
         .connect(organizer)
-        .createLottery("resumed", prize(), await mockUSDC.getAddress(), drawTime, 1)
+        .createLottery("2002", prize(), await mockUSDC.getAddress(), drawTime, 1)
     ).to.emit(lottery, "LotteryCreated");
   });
 
@@ -154,13 +154,10 @@ describe("XLottery security: pause and disputes", function () {
     const drawTime = (await ethers.provider.getBlock("latest")).timestamp + 100;
     await lottery
       .connect(organizer)
-      .createLottery("pause-vrf", prize(), await mockUSDC.getAddress(), drawTime, 1);
+      .createLottery("2003", prize(), await mockUSDC.getAddress(), drawTime, 1);
     await lottery.connect(organizer).stakeForLottery(lotteryId);
-    await lottery
-      .connect(backend)
-      .submitParticipantsRoot(lotteryId, ethers.keccak256(ethers.toUtf8Bytes("root")));
-    await ethers.provider.send("evm_increaseTime", [challengePeriod + 1]);
-    await ethers.provider.send("evm_mine");
+    const tree = await submitTree(lottery, backend, lotteryId, [winner.address]);
+    await warp(challengePeriod + 1);
     await lottery.lockSnapshot(lotteryId);
     await lottery.requestDraw(lotteryId);
     const requestId = await mockVRF.lastRequestId();
@@ -168,10 +165,10 @@ describe("XLottery security: pause and disputes", function () {
     await mockVRF.fulfillRandomWordsWithOverride(requestId, await lottery.getAddress(), [7]);
     expect((await lottery.getLottery(lotteryId)).status).to.equal(STATUS.Drawn);
     expect(await lottery.lotteryRandomWord(lotteryId)).to.equal(7);
-    await lottery.connect(backend).setWinners(lotteryId, [winner.address]);
+    await finalizeWinners(lottery, lotteryId, tree);
 
     await lottery.connect(owner).pause();
-    await expect(lottery.connect(backend).setWinners(lotteryId, [winner.address])).to.be.revertedWithCustomError(
+    await expect(lottery.setWinnersWithProofs(lotteryId, [winner.address], [tree.proofs[0]])).to.be.revertedWithCustomError(
       lottery,
       "EnforcedPause"
     );
@@ -215,7 +212,7 @@ describe("XLottery security: pause and disputes", function () {
   });
 
   it("rejects disputes after the dispute window closes", async function () {
-    await lottery.connect(owner).setDisputeParams(3 * 24 * 3600, 0, 0);
+    await lottery.connect(owner).setDisputeParams(3 * 24 * 3600, 1, 0);
     const lotteryId = await runThroughDraw();
     await ethers.provider.send("evm_increaseTime", [3 * 24 * 3600 + 1]);
     await ethers.provider.send("evm_mine");
@@ -285,10 +282,11 @@ describe("XLottery security: pause and disputes", function () {
     expect((await lottery.proposals(proposalId)).confirmations).to.equal(1n);
 
     const winnerBefore = await mockUSDC.balanceOf(winner.address);
+    const bondPaid = (await lottery.disputes(lotteryId)).bond;
     await expect(lottery.connect(councilA).confirmProposal(proposalId))
       .to.emit(lottery, "CompensationPaid")
       .and.to.emit(lottery, "ProposalExecuted");
-    expect(await mockUSDC.balanceOf(winner.address)).to.equal(winnerBefore + compensation);
+    expect(await mockUSDC.balanceOf(winner.address)).to.equal(winnerBefore + compensation + bondPaid);
     expect((await lottery.proposals(proposalId)).executed).to.equal(true);
 
     await expect(lottery.connect(councilB).confirmProposal(proposalId)).to.be.revertedWith(
@@ -298,7 +296,7 @@ describe("XLottery security: pause and disputes", function () {
 
   it("honors a resolution timelock before execution", async function () {
     const delay = 2 * 24 * 3600;
-    await lottery.connect(owner).setDisputeParams(7 * 24 * 3600, 0, delay);
+    await lottery.connect(owner).setDisputeParams(7 * 24 * 3600, 1, delay);
     const lotteryId = await runThroughDraw();
     await lottery.connect(winner).raiseDispute(lotteryId);
 
@@ -328,8 +326,9 @@ describe("XLottery security: pause and disputes", function () {
     await ethers.provider.send("evm_increaseTime", [delay + 1]);
     await ethers.provider.send("evm_mine");
     const winnerBefore = await mockUSDC.balanceOf(winner.address);
+    const bondPaid = (await lottery.disputes(lotteryId)).bond;
     await expect(lottery.executeProposal(proposalId)).to.emit(lottery, "ProposalExecuted");
-    expect(await mockUSDC.balanceOf(winner.address)).to.equal(winnerBefore + compensation);
+    expect(await mockUSDC.balanceOf(winner.address)).to.equal(winnerBefore + compensation + bondPaid);
   });
 
   it("can partially slash stake to the treasury and refund the remainder to the organizer", async function () {

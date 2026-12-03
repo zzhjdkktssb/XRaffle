@@ -30,7 +30,7 @@ function asHex(value: unknown): Hex | undefined {
 }
 
 export function createLocalDemoConnectors(chain: Chain, rpcUrl: string) {
-  return getHardhatDemoAccounts(import.meta.env.VITE_ENABLE_LOCAL_ACCOUNTS, chain.id).map(
+  return getHardhatDemoAccounts(import.meta.env.VITE_ENABLE_LOCAL_ACCOUNTS, chain.id, import.meta.env.DEV).map(
     (demo) => {
       const account = privateKeyToAccount(demo.privateKey)
       let connected = false

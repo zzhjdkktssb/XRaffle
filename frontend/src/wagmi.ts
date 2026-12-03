@@ -14,6 +14,7 @@ const chain =
       }
 
 const localDemo =
+  import.meta.env.DEV &&
   import.meta.env.VITE_ENABLE_LOCAL_ACCOUNTS === "true" &&
   Number(import.meta.env.VITE_CHAIN_ID || 84532) === 31337
 

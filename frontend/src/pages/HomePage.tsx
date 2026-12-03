@@ -34,7 +34,7 @@ export function HomePage() {
         <div>
           <h1 className="font-display text-3xl sm:text-4xl">正在进行和已经结束的赠奖</h1>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">
-            每场活动对应一条 X 帖子。举办方先把奖金全额锁进合约，授权后端再提交参与者快照。随机数来自 Chainlink VRF，中奖地址由已授权后端写回链上。
+            每场活动对应一条 X 帖子。举办方把奖金全额锁进合约，授权后端在报名结束后提交参与者快照。中奖名次由 Chainlink VRF 在链上算出，任何人都可以提交对应的 Merkle 证明。状态为「已创建」的活动还没有质押。
           </p>
         </div>
         <Button asChild size="lg">
@@ -90,6 +90,7 @@ export function HomePage() {
                     <p className="truncate font-medium">{lottery.xPostId}</p>
                     <p className="mt-1 text-xs text-muted-foreground">
                       举办方 {shortAddress(lottery.organizer)} · 开奖 {formatWhen(lottery.drawTime)}
+                      {lottery.status === 0 ? " · 尚未质押" : ""}
                     </p>
                   </div>
                   <div className="text-right">
