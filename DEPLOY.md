@@ -130,4 +130,4 @@ The current Base Sepolia deployment is recorded in the README:
 
 An earlier contract, `0xE7C14bBd5499eC670597E6D09Fc1028661ae73FB`, is deprecated. Its deploy report, shortened demo windows, and internal review are historical and live under `docs/history/`. Do not treat that review as a description of the current contracts.
 
-`npm run backend:base-sepolia` talks to the current XLottery and stays on mock X data until `backend/.env` has a real Bearer and `X_CLIENT_MODE=live`. If `X_CLIENT_MODE` is omitted, the process stops. Production defaults and owner actions are in `PRODUCTION-RUNBOOK.md`. When the frontend points at testnet, do not copy the root `.env`. The frontend example address is still the deprecated contract; see the README.
+`npm run backend:base-sepolia` talks to the current XLottery and stays on mock X data until `backend/.env` has a real Bearer and `X_CLIENT_MODE=live`. If `X_CLIENT_MODE` is omitted, the process stops. Production defaults and owner actions are in `PRODUCTION-RUNBOOK.md`. When the frontend points at testnet, do not copy the root `.env`. The page's default address is the current XLottery above.

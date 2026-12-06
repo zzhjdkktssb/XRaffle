@@ -22,7 +22,7 @@ export function TxNotice({
         {hash ? (
           <span className="mt-1 block font-mono text-xs break-all">
             {explorer ? (
-              <a className="underline" href={explorer} target="_blank" rel="noreferrer">
+              <a className="underline underline-offset-4" href={explorer} target="_blank" rel="noreferrer">
                 {hash}
               </a>
             ) : (

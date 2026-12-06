@@ -19,7 +19,7 @@ This repository's old internal review is **not** an independent third-party audi
 
 The deprecated contract's owner during that demo was `0xb3124eea2a0dCcD4aeF624185Fea7F615b652435`. Its challenge period was shortened to 30 seconds and its dispute window to 1 hour. That record is in `docs/history/base-sepolia-deploy-report.md`. The column "Deprecated deployment after its demo" below describes **that** contract, not a measurement of the current one.
 
-Scripts and backend examples default to the current XLottery. The frontend example address is still the deprecated contract.
+Scripts, backend examples, and the frontend default all point at the current XLottery.
 
 ## Recommended production defaults
 

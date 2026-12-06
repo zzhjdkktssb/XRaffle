@@ -63,7 +63,7 @@ Currently deployed on **Base Sepolia** (chain ID `84532`). Source is verified on
 - Testnet stake token is Mock USDC: `0xBc1787A69f14D8D6E75A5eeE16F3Fc98a8b6F448`  
   Symbol `mUSDC`, 6 decimals, name "Mock USDC (Base Sepolia demo)". Anyone can mint. It is not mainnet USDC and must not be treated as real money.
 
-An earlier contract `0xE7C14bBd5499eC670597E6D09Fc1028661ae73FB` is **deprecated**. Backend examples and scripts now use the current contract above. The frontend default in `frontend/config.ts` and `frontend/.env.example` still points at the deprecated contract. To point the page at the current deployment, override the address in a local-only env file that you do not commit.
+An earlier contract `0xE7C14bBd5499eC670597E6D09Fc1028661ae73FB` is **deprecated**. The frontend default (`frontend/config.ts` and `frontend/.env.example`), backend examples, and scripts all point at the current deployment above.
 
 Default timings in the contract source: challenge period 24 hours (minimum 1 hour), dispute window 7 days (minimum 72 hours), claim period 7 days (minimum 1 day). If values were changed on-chain, on-chain reads win. See `DEPLOY.md` for finer deploy and VRF steps.
 
@@ -86,11 +86,7 @@ npm install
 npm run dev
 ```
 
-You can also run `npm run frontend:dev` from the root. The page opens without creating env files, but it defaults to the deprecated contract above. To point at the current deployment, copy `frontend/.env.example` to a machine-local `frontend/.env.local` (do not commit) and set:
-
-- `VITE_XLOTTERY_ADDRESS=0x46C04AfDCbae97645B56Cf71EC71aa7E8b20fAa1`
-- `VITE_STAKE_TOKEN_ADDRESS=0xBc1787A69f14D8D6E75A5eeE16F3Fc98a8b6F448`
-- `VITE_ENABLE_LOCAL_ACCOUNTS=false`
+You can also run `npm run frontend:dev` from the root. The page opens without creating env files and uses the current deployment above (`0x46C04AfDCbae97645B56Cf71EC71aa7E8b20fAa1`, stake token `0xBc1787A69f14D8D6E75A5eeE16F3Fc98a8b6F448`). Copy `frontend/.env.example` to a machine-local `frontend/.env.local` only to override those public addresses, and keep `VITE_ENABLE_LOCAL_ACCOUNTS=false` on testnet.
 
 Backend:
 
