@@ -14,17 +14,19 @@ XRaffle addresses this in two ways: organizers must stake **100%** of the declar
 
 One completed giveaway, from locking the prize through the VRF draw and the winner's claim.
 
+See how the UI evolved: [docs/design-history](docs/design-history/README.md).
+
 ![Create a giveaway: 10 mUSDC prize, 1 winner, prize staked at creation](docs/screenshots/01-create-campaign-form.png)
 
 *Create a giveaway: 10 mUSDC prize, 1 winner, prize staked at creation*
 
-![Raffle #0 is Staked: the full 10 mUSDC prize is locked in the contract](docs/screenshots/02-prize-locked-staked.png)
+![Raffle #1 is Staked: the full 10 mUSDC prize is locked in the contract](docs/screenshots/02-prize-locked-staked.png)
 
-*Raffle #0 is "Staked": the full 10 mUSDC prize is locked in the contract*
+*Raffle #1 is "Staked": the full 10 mUSDC prize is locked in the contract*
 
-![Participant roster of 3 test wallets; its Merkle root matches the one on-chain](docs/screenshots/03-participant-roster-merkle-root.png)
+![Participant roster of 3 test wallets; local Merkle root shown, on-chain count 3](docs/screenshots/03-participant-roster-merkle-root.png)
 
-*Participant roster (3 test wallets); its Merkle root matches the one on-chain*
+*Participant roster of 3 test wallets; local Merkle root shown, on-chain count 3*
 
 ![Draw requested, Awaiting randomness from Chainlink VRF](docs/screenshots/04-draw-requested-waiting-vrf.png)
 
@@ -38,7 +40,7 @@ One completed giveaway, from locking the prize through the VRF draw and the winn
 
 *Winner address selected by the on-chain random word*
 
-This was a real end-to-end run on Base Sepolia (contract `0x46C04AfDCbae97645B56Cf71EC71aa7E8b20fAa1`) using test wallets and Mock USDC; the winner's claim transaction is https://sepolia.basescan.org/tx/0xaeda48b2f30ca7d8ca4f9facc2f3baeefc6f0427458ee088441b9b74ed943184 ; the post ID shown is a placeholder.
+This was a real end-to-end run of Raffle #1 on Base Sepolia (contract `0x46C04AfDCbae97645B56Cf71EC71aa7E8b20fAa1`) using test wallets and Mock USDC; the winner's claim transaction is https://sepolia.basescan.org/tx/0x542f644a34f6a08be3ba1aef84994fdf50f3b7e9693ff94c370eafccbcf1a8d2 ; the post ID shown is a placeholder.
 
 ## What the project does
 
