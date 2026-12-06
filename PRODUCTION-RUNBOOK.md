@@ -12,9 +12,9 @@ This repository's internal code review is **not** an independent third-party aud
 |------|-------|
 | Network | Base Sepolia, chain ID 84532 |
 | XLottery | `0xE7C14bBd5499eC670597E6D09Fc1028661ae73FB` |
-| Current owner / demo backend | `0xb3124eea2a0dCcD4aeF624185Fea7F615b652435` |
+| Current owner / demo backend | Deployer wallet. Set `DEPLOYER_ADDRESS` locally; the address is not stored in this repo. |
 | Demo stake token (anyone-can-mint Mock USDC) | `0xBc1787A69f14D8D6E75A5eeE16F3Fc98a8b6F448` |
-| Official Base Sepolia USDC (not used in this demo; deployer balance 0) | `0x036CbD53842c5426634e7929541eC2318f3dCF7e` |
+| Official Base Sepolia USDC (not used in this demo) | `0x036CbD53842c5426634e7929541eC2318f3dCF7e` |
 | Frontend | `frontend/.env.local` (no private keys) |
 | Backend sample | `backend/base-sepolia.env.example`; run `npm run backend:base-sepolia` (default `X_CLIENT_MODE=mock`) |
 
@@ -78,7 +78,7 @@ From the owner account (block explorer or a connected Hardhat console) call:
 
 - Demo Mock USDC can be minted by anyone and must not be used in production.
 - Production should use the network's official USDC (or an audited stablecoin), call `setStakeTokenAllowed` first, and confirm it is not a fee-on-transfer token (the contract rejects under-delivery).
-- Official Base Sepolia USDC: `0x036CbD53842c5426634e7929541eC2318f3dCF7e`. This round the deployer balance was 0 and there was no mint authority, so it was not used for the demo.
+- Official Base Sepolia USDC: `0x036CbD53842c5426634e7929541eC2318f3dCF7e`. There was no mint authority, so it was not used for the demo.
 
 ## Items that must still be completed externally before launch
 

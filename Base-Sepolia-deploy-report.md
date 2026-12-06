@@ -10,7 +10,7 @@
 | Item | Value |
 |------|-------|
 | XLottery | `0xE7C14bBd5499eC670597E6D09Fc1028661ae73FB` |
-| Deployer (owner) | `0xb3124eea2a0dCcD4aeF624185Fea7F615b652435` |
+| Deployer (owner) | Deployer wallet. Set `DEPLOYER_ADDRESS` locally; the address is not stored in this repo. |
 | Bytecode | Present, 21078 bytes |
 | Block explorer | https://sepolia.basescan.org/address/0xE7C14bBd5499eC670597E6D09Fc1028661ae73FB |
 
@@ -25,7 +25,7 @@ All transactions were sent by the deployer; receipts succeeded. Timestamps were 
 | Step | Tx hash | Nonce | Block | Time (Asia/Shanghai) | Gas used |
 |------|---------|-------|-------|----------------------|----------|
 | Create VRF subscription | `0xbb94ccdf074f4a00126cff555ce4ff0d9fe480accc92425d1f9fb0b0e4f62af7` | 0 | 64884103 | 2026-11-29 04:44:49 CST | 109806 |
-| Fund subscription with 0.05 ETH (native) | `0x90009467f29c0a03c8f762dd3c339afb312fb42952e4c0cfaf031d44842e6dcf` | 1 | 64884109 | 2026-11-29 04:44:50 CST | 56137 |
+| Fund subscription (native) | `0x90009467f29c0a03c8f762dd3c339afb312fb42952e4c0cfaf031d44842e6dcf` | 1 | 64884109 | 2026-11-29 04:44:50 CST | 56137 |
 | Deploy XLottery | `0x05e4b2e26d2ca21deef582a272a022d9e6dddfd9643bab24be78fe84f10cb52b` | 2 | 64884194 | 2026-11-29 04:45:07 CST | 4969280 |
 | Add Consumer | `0x7da119f044bafa1e39272f712f7aa86e7898ddeaaf8400f0bba1b31dc1a55af4` | 3 | 64884290 | 2026-11-29 04:45:26 CST | 95278 |
 | `setNativePayment(true)` | `0x0a0a62c2227fe5ba88756c3e00b3e93875585d9893bc1ee9f6eb0ce80851532a` | 4 | 64884294 | 2026-11-29 04:45:27 CST | 28864 |
@@ -41,26 +41,13 @@ Subscription management: https://vrf.chain.link/base-sepolia
 |------|-------|
 | Coordinator | `0x5C210eF41CD1a72de73bF76eC39637bB0d3d7BEE` |
 | 30 gwei Key Hash | `0x9e1344a1247c8a1785d0a4681a27152bffdb43666ae5bf7d14d24a5efd44bf71` |
-| Subscription ID | `1379759898207141505239779560247566549025885036972932604484898830950630761658` |
-| Subscription owner | `0xb3124eea2a0dCcD4aeF624185Fea7F615b652435` |
-| Subscription LINK balance | 0 |
-| Subscription native balance | 0.05 ETH |
+| Subscription ID | Set `SUBSCRIPTION_ID` in the local environment (see `.env.example`). Not stored in this repo. |
+| Subscription owner | Deployer wallet. Set `DEPLOYER_ADDRESS` locally; the address is not stored in this repo. |
 | Consumers | `0xE7C14bBd5499eC670597E6D09Fc1028661ae73FB` |
 | `nativePayment` | `true` |
 | Request count | 0 |
 
 `.env` previously had an empty `SUBSCRIPTION_ID`, and the deployer nonce was 0 (no prior txs), so a new subscription was created rather than reusing an existing one. Payment is native ETH (`fundSubscriptionWithNative`); LINK was not bought or claimed.
-
-## Deployer balance
-
-| Item | Value |
-|------|-------|
-| Start | 0.15 ETH (nonce 0) |
-| After | **0.09994069805011802 ETH** (wei: 99940698050118020, nonce 5) |
-| Locked in subscription | 0.05 ETH |
-| Gas total (approx) | 0.000059 ETH (Base Sepolia fees are very low) |
-
-More than about 0.04 ETH gas headroom remains for later test txs (e.g. `setAuthorizedBackend`, create lottery). User wallet `0xAAF0D6717409045d94e47C7ca25Be9e58b951b1C` was not touched.
 
 ## Frontend
 
@@ -79,7 +66,7 @@ Ran `npm run sync:abi` to sync current ABI into `frontend/src/abi/XLottery.json`
 Verification **does not need a wallet signature or CAPTCHA**, and did not use the user wallet or any private key. Constructor args were cross-checked against deploy tx input, `scripts/deploy.js`, and on-chain reads — all three match:
 
 - `_vrfCoordinator`: `0x5C210eF41CD1a72de73bF76eC39637bB0d3d7BEE`
-- `_subscriptionId`: `1379759898207141505239779560247566549025885036972932604484898830950630761658`
+- `_subscriptionId`: `SUBSCRIPTION_ID` from the local environment (see `.env.example`; not stored in this repo)
 - `_keyHash`: `0x9e1344a1247c8a1785d0a4681a27152bffdb43666ae5bf7d14d24a5efd44bf71`
 
 Compile settings match deploy: solc `0.8.20+commit.a1b79de6`, optimizer enabled, runs 200, evmVersion `paris`.
@@ -133,7 +120,7 @@ Source verification: Hardhat's built-in Sourcify plugin still hits shut-down API
 
 ## Testnet readiness addendum (2026-11-29, Asia/Shanghai)
 
-This section records demo configuration and the same-day on-chain walkthrough. **These settings are not production defaults, and the contract has not had an independent third-party audit.** Internal review: `internal-security-review.md`. Materials for an audit firm: `audit-prep-brief.md`. Launch parameters: `PRODUCTION-RUNBOOK.md`. Grok / this bot must not be described as a third-party auditor.
+This section records demo configuration and the same-day on-chain walkthrough. **These settings are not production defaults, and the contract has not had an independent third-party audit.** Launch parameters: `PRODUCTION-RUNBOOK.md`. Grok / this bot must not be described as a third-party auditor.
 
 ### Tokens and permissions
 
@@ -141,9 +128,9 @@ This section records demo configuration and the same-day on-chain walkthrough. *
 |------|-------|-----|
 | Mock USDC (demo, anyone can mint, 6 decimals) | `0xBc1787A69f14D8D6E75A5eeE16F3Fc98a8b6F448` | `0xd7d03860345f6f8e997ae4a62ace101e5faac02c642636db99db87aaa6df2adb` |
 | Mint 1,000,000 mUSDC to deployer | | `0xd290407869e30ce7550f53ef98673a60c30a2d8883c9cf31de32431fdf7b8cad` |
-| Mint 10,000 mUSDC to user address (convenience only; their private key was not used) | `0xAAF0D6717409045d94e47C7ca25Be9e58b951b1C` | `0xf1c4494fcfe8db6ab33796778fa6c690edf3f289977d1ab6c8424c0d9b9114d8` |
-| Official USDC | `0x036CbD53842c5426634e7929541eC2318f3dCF7e` | Deployer balance 0, cannot mint, so unused |
-| `setAuthorizedBackend(deployer, true)` | `0xb3124eea2a0dCcD4aeF624185Fea7F615b652435` | `0xcaeb80fac8092f3f2c1f5554dc57c2addacaad3c2d71ff6b9345d3f94399b41b` |
+| Mint 10,000 mUSDC to the user wallet (convenience only; the address is not stored here and its private key was not used) | | `0xf1c4494fcfe8db6ab33796778fa6c690edf3f289977d1ab6c8424c0d9b9114d8` |
+| Official USDC | `0x036CbD53842c5426634e7929541eC2318f3dCF7e` | Cannot mint, so unused |
+| `setAuthorizedBackend(deployer, true)` | Deployer wallet | `0xcaeb80fac8092f3f2c1f5554dc57c2addacaad3c2d71ff6b9345d3f94399b41b` |
 
 Frontend `frontend/.env.local` only added `VITE_STAKE_TOKEN_ADDRESS` (plus existing contract address / RPC / chain ID) — **no private keys**. Backend sample: `backend/base-sepolia.env.example`, run in mock X mode: `npm run backend:base-sepolia`. Put a real Bearer later into gitignored `backend/.env` and set `X_CLIENT_MODE=live`.
 
@@ -160,7 +147,7 @@ Unchanged: `vrfFulfillmentTimeout` (7 days), council 1-of-1, guardian, treasury,
 
 ### Demo lottery ID 0 (simulated blue check; no live X API)
 
-Post ID: `demo-post-base-sepolia-no-x-api`. Eligible addresses: deployer plus two newly generated demo addresses (addresses only; private keys not saved): `0xb3124eea2a0dCcD4aeF624185Fea7F615b652435`, `0x47E2F1b3F665bd8C6fDE65d9ac02169852fD1D0e`, `0xf0b671938EED70085A6bF3FF9f345d7B97859893`. Merkle root: `0x185d77bb88880a92c3e19460f75e2ed097e55e3025f33af3ee9096a6195268a2`. Prize / stake: 100 mUSDC.
+Post ID: `demo-post-base-sepolia-no-x-api`. Eligible addresses: the deployer wallet plus two newly generated demo addresses (addresses only; private keys not saved): `0x47E2F1b3F665bd8C6fDE65d9ac02169852fD1D0e`, `0xf0b671938EED70085A6bF3FF9f345d7B97859893`. Merkle root: `0x185d77bb88880a92c3e19460f75e2ed097e55e3025f33af3ee9096a6195268a2`. Prize / stake: 100 mUSDC.
 
 | Step | Time (Asia/Shanghai) | Tx |
 |------|----------------------|-----|
@@ -175,8 +162,8 @@ Post ID: `demo-post-base-sepolia-no-x-api`. Eligible addresses: deployer plus tw
 
 - VRF request ID: `91189987387272621009418589187373502251862783108459918756356756065833678726681`
 - On-chain random word: `112987341044695665979605896798618235712497919433886665065284002766477319357384`
-- Winner (1, with Merkle proof): `0xb3124eea2a0dCcD4aeF624185Fea7F615b652435`
+- Winner (1, with Merkle proof): the deployer wallet
 - Flow reached **Drawn + winners set**. Not yet `markPrizesDistributed` / `refundStake`. Testnet dispute window runs until about **2026-11-29 06:54:00 CST (Asia/Shanghai)** (1 hour from VRF fulfillment).
-- Deployer balance about **0.099921152288010756 ETH** (nonce 19). User wallet was not used to sign.
+- The user wallet was not used to sign.
 
 Full fields (no private keys) are also in `data/base-sepolia-demo-flow.json`.

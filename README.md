@@ -102,7 +102,7 @@ To walk through everything locally without X credentials or testnet ETH: from th
 
 ## Project status and disclaimer
 
-- This is a testnet prototype for trial and review. It has not had a third-party security audit. `internal-security-review.md` is an internal note only.
+- This is a testnet prototype for trial and review. It has not had a third-party security audit.
 - It is not deployed to mainnet and must not be treated as a production system or a real-money raffle.
 - X and xAI have not approved or endorsed this project.
 - Official X API (reading engagement, OAuth login, filtering by subscription type) is implemented and tested with mock responses. It has not been exercised against live `api.x.com` with real developer credentials.

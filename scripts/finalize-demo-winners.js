@@ -7,12 +7,18 @@ const path = require("path");
 const { ethers } = require("hardhat");
 const { MerkleTree } = require("merkletreejs");
 const keccak256 = require("keccak256");
+const { walletAddress } = require("./lib/walletAddress");
 
 const LOTTERY = "0xE7C14bBd5499eC670597E6D09Fc1028661ae73FB";
 const OUT_PATH = path.join(__dirname, "..", "data", "base-sepolia-demo-flow.json");
+// Deployer address: set DEPLOYER_ADDRESS or pass --deployer-address 0x... See .env.example.
+const DEPLOYER_ADDRESS = walletAddress({
+  envName: "DEPLOYER_ADDRESS",
+  flag: "--deployer-address",
+});
 const PARTICIPANTS = [
   "0x47E2F1b3F665bd8C6fDE65d9ac02169852fD1D0e",
-  "0xb3124eea2a0dCcD4aeF624185Fea7F615b652435",
+  DEPLOYER_ADDRESS,
   "0xf0b671938EED70085A6bF3FF9f345d7B97859893",
 ];
 const ROOT = "0x185d77bb88880a92c3e19460f75e2ed097e55e3025f33af3ee9096a6195268a2";
