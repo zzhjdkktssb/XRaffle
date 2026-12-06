@@ -1,7 +1,8 @@
 const fs = require("fs");
-const path = require("path");
 const { ethers } = require("ethers");
 const { BindingService, FileBindingStore, MemoryBindingStore } = require("./bindings");
+const { safeErrorText } = require("./config");
+const { readJsonFile, writeJsonAtomic } = require("./persist");
 const { assessPremiumStatus } = require("./xClient");
 const {
   buildStandardTree,
@@ -42,6 +43,68 @@ function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+function statusCode(status) {
+  const code = Number(status);
+  if (!Number.isInteger(code)) throw new Error("Lottery status is not a number");
+  return code;
+}
+
+function requireLotteryId(lotteryId) {
+  if (typeof lotteryId === "bigint") {
+    if (lotteryId < 0n) throw new Error("lotteryId must be a non-negative integer");
+    return lotteryId;
+  }
+  if (typeof lotteryId === "number") {
+    if (!Number.isSafeInteger(lotteryId) || lotteryId < 0) {
+      throw new Error("lotteryId must be a non-negative integer");
+    }
+    return lotteryId;
+  }
+  if (typeof lotteryId === "string" && /^\d+$/.test(lotteryId)) return lotteryId;
+  throw new Error("lotteryId must be a non-negative integer");
+}
+
+function normalizeSnapshotRecord(record, lotteryId) {
+  if (!record || !Array.isArray(record.addresses) || record.addresses.length === 0) {
+    throw new Error(`Snapshot for lottery ${lotteryId} is missing addresses`);
+  }
+  let addresses;
+  try {
+    addresses = sortAddresses(record.addresses);
+  } catch {
+    throw new Error(`Snapshot for lottery ${lotteryId} has an invalid address`);
+  }
+  const tree = buildStandardTree(addresses);
+  return {
+    addresses: tree.addresses,
+    root: tree.root,
+    rosterURI: typeof record.rosterURI === "string" ? record.rosterURI : `local://lottery/${lotteryId}`,
+    rosterHash: rosterContentHash(tree.addresses),
+  };
+}
+
+/**
+ * Retry chain reads and broadcasts that fail because the RPC blipped.
+ * A contract revert is not retried: repeating it will fail the same way.
+ */
+function isTransientRpcError(err) {
+  if (!err) return false;
+  const transientCodes = new Set([
+    "NETWORK_ERROR",
+    "SERVER_ERROR",
+    "TIMEOUT",
+    "NONCE_EXPIRED",
+    "REPLACEMENT_UNDERPRICED",
+    "UNKNOWN_ERROR",
+  ]);
+  if (err.code && transientCodes.has(err.code)) return true;
+  const message = String(err.shortMessage || err.message || "");
+  if (/revert|execution reverted|invalid argument|CALL_EXCEPTION/i.test(message)) return false;
+  return /timeout|timed out|ECONNRESET|ETIMEDOUT|ENETUNREACH|EAI_AGAIN|socket hang up|nonce too low|already known|replacement transaction underpriced|insufficient funds for gas/i.test(
+    message
+  );
+}
+
 class LotteryBackend {
   constructor({
     provider,
@@ -54,10 +117,12 @@ class LotteryBackend {
   } = {}) {
     if (!provider) throw new Error("provider is required");
     if (!signer) throw new Error("signer is required");
-    if (!lotteryAddress) throw new Error("lotteryAddress is required");
+    if (!ethers.isAddress(lotteryAddress) || ethers.getAddress(lotteryAddress) === ethers.ZeroAddress) {
+      throw new Error("lotteryAddress must be a non-zero Ethereum address");
+    }
     this.provider = provider;
     this.signer = signer;
-    this.lotteryAddress = lotteryAddress;
+    this.lotteryAddress = ethers.getAddress(lotteryAddress);
     this.contract = new ethers.Contract(lotteryAddress, LOTTERY_ABI, signer);
     this.bindings = bindings || new BindingService(new MemoryBindingStore());
     this.xClient = xClient || null;
@@ -70,27 +135,24 @@ class LotteryBackend {
 
   _loadSnapshots() {
     if (!this.snapshotsPath || !fs.existsSync(this.snapshotsPath)) return;
-    const raw = JSON.parse(fs.readFileSync(this.snapshotsPath, "utf8"));
-    for (const [lotteryId, record] of Object.entries(raw.snapshots || {})) {
-      const addresses = sortAddresses(record.addresses || []);
-      this.snapshots.set(String(lotteryId), {
-        addresses,
-        root: record.root,
-        rosterURI: record.rosterURI,
-        rosterHash: record.rosterHash,
-      });
+    const raw = readJsonFile(this.snapshotsPath, "snapshot file");
+    const entries = raw.snapshots;
+    if (!entries || typeof entries !== "object" || Array.isArray(entries)) {
+      throw new Error("Snapshot file is missing a snapshots object");
+    }
+    for (const [lotteryId, record] of Object.entries(entries)) {
+      if (!/^\d+$/.test(String(lotteryId))) {
+        throw new Error(`Snapshot file has an invalid lottery id "${lotteryId}"`);
+      }
+      this.snapshots.set(String(lotteryId), normalizeSnapshotRecord(record, lotteryId));
     }
   }
 
   _persistSnapshots() {
     if (!this.snapshotsPath) return;
-    const dir = path.dirname(this.snapshotsPath);
-    fs.mkdirSync(dir, { recursive: true });
     const snapshots = {};
     for (const [lotteryId, record] of this.snapshots.entries()) snapshots[lotteryId] = record;
-    const tmp = `${this.snapshotsPath}.tmp`;
-    fs.writeFileSync(tmp, JSON.stringify({ snapshots }, null, 2));
-    fs.renameSync(tmp, this.snapshotsPath);
+    writeJsonAtomic(this.snapshotsPath, { snapshots });
   }
 
   createBindMessage(args) {
@@ -103,11 +165,8 @@ class LotteryBackend {
 
   generateMerkleTree(participants) {
     const tree = buildStandardTree(participants);
+    // `tree` is included so older callers can pass either the flat result or `{ tree }`.
     return { ...tree, tree };
-  }
-
-  generateMerkleRoot(participants) {
-    return this.generateMerkleTree(participants);
   }
 
   getProof(tree, address) {
@@ -243,6 +302,7 @@ class LotteryBackend {
   }
 
   async submitParticipants(lotteryId, participants, { rosterURI } = {}) {
+    requireLotteryId(lotteryId);
     const tree = buildStandardTree(participants);
     const uri = rosterURI || `local://lottery/${lotteryId}`;
     const rosterHash = rosterContentHash(tree.addresses);
@@ -260,6 +320,7 @@ class LotteryBackend {
   }
 
   async snapshotAndSubmit(lotteryId, postId, interactionType = "retweeted_by", options = {}) {
+    requireLotteryId(lotteryId);
     const collected = await this.collectEligibleParticipants(postId, interactionType, options);
     if (collected.incomplete || collected.capReached) {
       throw new Error("Interaction dataset is incomplete; refusing to submit snapshot");
@@ -269,23 +330,26 @@ class LotteryBackend {
   }
 
   async waitForRandomness(lotteryId, { timeoutMs = 60_000, pollMs = 200 } = {}) {
+    requireLotteryId(lotteryId);
     const id = BigInt(lotteryId);
     const readIfReady = async () => {
       const lot = await this.contract.getLottery(lotteryId);
-      if (lot.status === STATUS.Drawn || Number(lot.status) === 4) {
+      if (statusCode(lot.status) === STATUS.Drawn) {
         return await this.contract.lotteryRandomWord(lotteryId);
       }
       return null;
     };
     const already = await readIfReady();
     if (already !== null) return already;
+    let timer;
+    let poller;
     return new Promise((resolve, reject) => {
       let settled = false;
       const finish = (value, error) => {
         if (settled) return;
         settled = true;
-        if (timer) clearTimeout(timer);
-        if (poller) clearInterval(poller);
+        clearTimeout(timer);
+        clearInterval(poller);
         this.contract.off("RandomnessFulfilled", onFulfilled);
         if (error) reject(error);
         else resolve(value);
@@ -294,10 +358,14 @@ class LotteryBackend {
         if (BigInt(eventLotteryId) === id) finish(randomWord);
       };
       this.contract.on("RandomnessFulfilled", onFulfilled);
-      const poller = setInterval(() => {
-        readIfReady().then((word) => { if (word !== null) finish(word); }).catch((err) => finish(undefined, err));
+      poller = setInterval(() => {
+        readIfReady()
+          .then((word) => {
+            if (word !== null) finish(word);
+          })
+          .catch((err) => finish(undefined, err));
       }, pollMs);
-      const timer = setTimeout(() => {
+      timer = setTimeout(() => {
         finish(undefined, new Error(`Timed out waiting for VRF fulfillment of lottery ${lotteryId}`));
       }, timeoutMs);
     });
@@ -308,11 +376,19 @@ class LotteryBackend {
   }
 
   async setWinners(lotteryId, winners, options = {}) {
+    requireLotteryId(lotteryId);
+    if (!Array.isArray(winners) || winners.length === 0) {
+      throw new Error("winners must be a non-empty address list");
+    }
     const participants = options.participants || (this.snapshots.get(String(lotteryId)) || {}).addresses;
     if (!participants || participants.length === 0) {
       throw new Error("Winner proofs are mandatory and require the participant snapshot");
     }
     const tree = options.tree && options.tree.proofs ? options.tree : buildStandardTree(participants);
+    const onChain = await this.contract.getLottery(lotteryId);
+    if (String(onChain.participantsRoot).toLowerCase() !== String(tree.root).toLowerCase()) {
+      throw new Error("Local snapshot root does not match the on-chain participants root");
+    }
     const proofs = winners.map((address) => proofFor(tree, address));
     const tx = await this.contract.setWinnersWithProofs(lotteryId, winners, proofs);
     const receipt = await tx.wait();
@@ -320,6 +396,7 @@ class LotteryBackend {
   }
 
   async finalizeDraw(lotteryId, { timeoutMs, pollMs } = {}) {
+    requireLotteryId(lotteryId);
     const randomWord = await this.waitForRandomness(lotteryId, { timeoutMs, pollMs });
     const lot = await this.contract.getLottery(lotteryId);
     const snapshot = this.snapshots.get(String(lotteryId));
@@ -338,19 +415,25 @@ class LotteryBackend {
         return await fn();
       } catch (err) {
         last = err;
-        if (attempt + 1 < attempts) await sleep(baseMs * 2 ** attempt);
+        const more = attempt + 1 < attempts;
+        if (!more || !isTransientRpcError(err)) throw err;
+        await sleep(baseMs * 2 ** attempt);
       }
     }
     throw last;
   }
 
   async reconcilePending(options = {}) {
-    const next = Number(await this.contract.nextLotteryId());
+    const nextRaw = await this.contract.nextLotteryId();
+    const next = Number(nextRaw);
+    if (!Number.isSafeInteger(next) || next < 0) {
+      throw new Error("nextLotteryId is too large to reconcile in this process");
+    }
     const report = [];
     for (let id = 0; id < next; id += 1) {
       try {
         const lot = await this.contract.getLottery(id);
-        const status = Number(lot.status);
+        const status = statusCode(lot.status);
         const now = (await this.provider.getBlock("latest")).timestamp;
         if (status === STATUS.Staked && lot.participantsRoot !== ethers.ZeroHash && !lot.rootChallenged) {
           if (now >= Number(lot.snapshotTime) + Number(lot.challengePeriod)) {
@@ -375,13 +458,13 @@ class LotteryBackend {
     if (this._listening) return;
     this._listening = true;
     this.reconcilePending(options).catch((err) => {
-      console.error("Startup reconciliation failed:", err.message || err);
+      console.error("Startup reconciliation failed:", safeErrorText(err));
     });
     this.contract.on("RandomnessRequested", async (lotteryId) => {
       try {
         await this._retry(() => this.finalizeDraw(lotteryId, options));
       } catch (err) {
-        console.error(`Failed to finalize lottery ${lotteryId}:`, err.message || err);
+        console.error(`Failed to finalize lottery ${lotteryId}:`, safeErrorText(err));
       }
     });
   }
@@ -397,4 +480,6 @@ module.exports = {
   leafHash: require("./merkle").participantLeaf,
   createFileBindings,
   normalizeAddress,
+  isTransientRpcError,
+  requireLotteryId,
 };

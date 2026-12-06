@@ -3,41 +3,13 @@ const path = require("path");
 const { execFileSync } = require("child_process");
 const { ethers, network } = require("hardhat");
 const { getXLotteryFactory } = require("./lib/linkXLottery");
+const { LOCAL_VRF_MOCK, createAndFundLocalSubscription } = require("./lib/localVrf");
 
 /**
  * Local (or localhost-node) deploy + frontend env. Never writes private keys.
  * Uses only the network provided by Hardhat; do not point this at a live chain
  * that would spend a testnet/mainnet key.
  */
-const LOCAL_VRF_MOCK = {
-  baseFee: ethers.parseEther("0.1"),
-  gasPrice: 1_000_000_000n,
-  weiPerUnitLink: ethers.parseEther("1"),
-  fundAmount: ethers.parseEther("100"),
-};
-
-async function createAndFundLocalSubscription(mockVrf, consumerAddress) {
-  const tx = await mockVrf.createSubscription();
-  const receipt = await tx.wait();
-  let subscriptionId;
-  for (const log of receipt.logs) {
-    try {
-      const parsed = mockVrf.interface.parseLog(log);
-      if (parsed && parsed.name === "SubscriptionCreated") {
-        subscriptionId = parsed.args.subId;
-        break;
-      }
-    } catch {
-      // ignore
-    }
-  }
-  if (subscriptionId === undefined) {
-    throw new Error("Local mock did not emit SubscriptionCreated");
-  }
-  await mockVrf.fundSubscription(subscriptionId, LOCAL_VRF_MOCK.fundAmount);
-  await mockVrf.addConsumer(subscriptionId, consumerAddress);
-  return subscriptionId;
-}
 
 function writeFrontendEnv({ chainId, rpcUrl, lotteryAddress, stakeTokenAddress }) {
   const frontendDir = path.join(__dirname, "..", "frontend");

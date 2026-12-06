@@ -419,7 +419,7 @@ describe("Review fixes", function () {
     const backend = new LotteryBackend({
       provider: ethers.provider,
       signer: user,
-      lotteryAddress: ethers.ZeroAddress,
+      lotteryAddress: "0x0000000000000000000000000000000000000001",
       bindings,
       xClient,
     });

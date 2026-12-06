@@ -1,28 +1,31 @@
 # XLottery production runbook (production defaults)
 
-This runbook describes what the owner must do **later** to restore/set production defaults on a testnet contract (or a future mainnet contract) that was left in a "demo configuration."
+This runbook describes what the owner must do **later** to set production defaults on a deployment that is still a demo, or on a future mainnet contract.
 
-**The current Base Sepolia deployment is not a production configuration and must not go live in this state.** For the demo, the challenge period was shortened to 30 seconds, the dispute window to 1 hour, and the deployer was set as the authorized backend. Those changes exist only so the flow can be walked through in a single day.
+**Nothing in this repository is a production launch.** The current Base Sepolia contracts are a testnet prototype. Read their windows on-chain before changing them. Do not assume they match the shortened demo that was done on the deprecated contract.
 
-This repository's internal code review is **not** an independent third-party audit and does not replace a report from a professional audit firm. Mainnet keys and a formal launch are out of scope for this pass.
+This repository's old internal review is **not** an independent third-party audit and does not replace a report from a professional audit firm. Mainnet keys and a formal launch are out of scope.
 
 ## Deployed testnet (reference only)
 
-| Item | Value |
-|------|-------|
-| Network | Base Sepolia, chain ID 84532 |
-| XLottery | `0xE7C14bBd5499eC670597E6D09Fc1028661ae73FB` |
-| Current owner / demo backend | `<REDACTED>` |
-| Demo stake token (anyone-can-mint Mock USDC) | `0xBc1787A69f14D8D6E75A5eeE16F3Fc98a8b6F448` |
-| Official Base Sepolia USDC (not used in this demo; deployer balance 0) | `0x036CbD53842c5426634e7929541eC2318f3dCF7e` |
-| Frontend | `frontend/.env.local` (no private keys) |
-| Backend sample | `backend/base-sepolia.env.example`; run `npm run backend:base-sepolia` (default `X_CLIENT_MODE=mock`) |
+| Item | Current deployment | Deprecated deployment |
+|------|--------------------|------------------------|
+| Network | Base Sepolia, chain ID 84532 | same |
+| XLottery | `0x46C04AfDCbae97645B56Cf71EC71aa7E8b20fAa1` | `0xE7C14bBd5499eC670597E6D09Fc1028661ae73FB` |
+| XLotteryLogic | `0x5EDecD51462b075905E1438E345D51bbC64bab5F` | not this deployment |
+| Demo stake token (anyone-can-mint Mock USDC) | `0xBc1787A69f14D8D6E75A5eeE16F3Fc98a8b6F448` | same token address |
+| Official Base Sepolia USDC (not used for the old demo) | `0x036CbD53842c5426634e7929541eC2318f3dCF7e` | same |
+| Backend sample | `backend/base-sepolia.env.example` points at the current XLottery. Run `npm run backend:base-sepolia` with `X_CLIENT_MODE=mock`. | do not point new scripts here |
+
+The deprecated contract's owner during that demo was `<REDACTED>`. Its challenge period was shortened to 30 seconds and its dispute window to 1 hour. That record is in `docs/history/base-sepolia-deploy-report.md`. The column "Deprecated deployment after its demo" below describes **that** contract, not a measurement of the current one.
+
+Scripts, backend examples, and the frontend default all point at the current XLottery.
 
 ## Recommended production defaults
 
 Do not run the script until real addresses and bond amounts are filled in.
 
-| Parameter | Constructor / deploy-time default | Current testnet (after demo) | Recommended production value |
+| Parameter | Constructor / deploy-time default | Deprecated deployment after its demo | Recommended production value |
 |-----------|-----------------------------------|------------------------------|------------------------------|
 | `challengePeriod` | 24 hours | 30 seconds | **24 hours** (or longer) |
 | `disputeWindow` | 7 days | 1 hour | **7 days** (or longer) |

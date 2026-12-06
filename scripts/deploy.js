@@ -1,52 +1,13 @@
 const { ethers, network } = require("hardhat");
 const { getXLotteryFactory } = require("./lib/linkXLottery");
+const { CHAIN_ID, VRF_V25 } = require("./lib/baseSepolia");
+const { LOCAL_VRF_MOCK, createAndFundLocalSubscription } = require("./lib/localVrf");
 
 /**
- * Official Base Sepolia Chainlink VRF v2.5 parameters.
- * Source (re-verified 2026-11-28):
- *   https://docs.chain.link/vrf/v2-5/supported-networks
- *
- * XLottery now inherits VRFConsumerBaseV2Plus and requests randomness with
- * VRFV2PlusClient.RandomWordsRequest (uint256 subId + extraArgs.nativePayment).
- * Migration notes: https://docs.chain.link/vrf/v2-5/migration-from-v2
+ * Deploy XLottery. On Base Sepolia the VRF coordinator and key hash fall back to
+ * the official VRF v2.5 values in scripts/lib/baseSepolia.js. Subscription id
+ * still has to be set in the environment. Local networks get a mock coordinator.
  */
-const BASE_SEPOLIA_VRF_V25 = {
-  coordinator: "0x5C210eF41CD1a72de73bF76eC39637bB0d3d7BEE",
-  // 30 gwei gas lane
-  keyHash: "0x9e1344a1247c8a1785d0a4681a27152bffdb43666ae5bf7d14d24a5efd44bf71",
-  linkToken: "0xE4aB69C077896252FAFBD49EFD26B5D171A32410",
-  chainId: 84532n,
-};
-
-const LOCAL_VRF_MOCK = {
-  baseFee: ethers.parseEther("0.1"),
-  gasPrice: 1_000_000_000n,
-  weiPerUnitLink: ethers.parseEther("1"),
-  fundAmount: ethers.parseEther("100"),
-};
-
-async function createAndFundLocalSubscription(mockVrf, consumerAddress) {
-  const tx = await mockVrf.createSubscription();
-  const receipt = await tx.wait();
-  let subscriptionId;
-  for (const log of receipt.logs) {
-    try {
-      const parsed = mockVrf.interface.parseLog(log);
-      if (parsed && parsed.name === "SubscriptionCreated") {
-        subscriptionId = parsed.args.subId;
-        break;
-      }
-    } catch {
-      // ignore
-    }
-  }
-  if (subscriptionId === undefined) {
-    throw new Error("Local mock did not emit SubscriptionCreated");
-  }
-  await mockVrf.fundSubscription(subscriptionId, LOCAL_VRF_MOCK.fundAmount);
-  await mockVrf.addConsumer(subscriptionId, consumerAddress);
-  return subscriptionId;
-}
 
 async function main() {
   const signers = await ethers.getSigners();
@@ -92,11 +53,11 @@ async function main() {
     mockUsdcAddress = await mockUsdc.getAddress();
     console.log("[Local] Mock USDC deployed to:", mockUsdcAddress);
   } else {
-    if (net.chainId === BASE_SEPOLIA_VRF_V25.chainId) {
-      vrfCoordinator = vrfCoordinator || BASE_SEPOLIA_VRF_V25.coordinator;
-      keyHash = keyHash || BASE_SEPOLIA_VRF_V25.keyHash;
+    if (net.chainId === CHAIN_ID) {
+      vrfCoordinator = vrfCoordinator || VRF_V25.coordinator;
+      keyHash = keyHash || VRF_V25.keyHash;
       console.log("\nUsing official Base Sepolia VRF v2.5 coordinator/keyHash defaults.");
-      console.log("LINK token (for funding a v2.5 subscription):", BASE_SEPOLIA_VRF_V25.linkToken);
+      console.log("LINK token (for funding a v2.5 subscription):", VRF_V25.linkToken);
     }
     if (!vrfCoordinator || !keyHash || !subscriptionId) {
       throw new Error(
