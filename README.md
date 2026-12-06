@@ -1,3 +1,10 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/brand/xraffle-lockup-dark.svg" />
+    <img src="docs/brand/xraffle-lockup.svg" alt="XRaffle" width="360" />
+  </picture>
+</p>
+
 # XRaffle (XLottery)
 
 XRaffle is a giveaway / raffle tool built for X (formerly Twitter), also called XLottery. The flow is similar to Weibo raffles: the organizer posts, eligible users participate, and the draw happens at the scheduled time.
