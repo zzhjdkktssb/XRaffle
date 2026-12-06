@@ -120,6 +120,14 @@ Record the contract address and deploy transaction hash from the output; you can
 
 Local UI notes are in `frontend/README.md`. From the repo root run `npm run local:node`, `npm run local:setup`, then `npm run frontend:dev`. Do not copy the root `.env` into frontend.
 
-## Testnet status and launch prep (2026-11-29)
+## Testnet status
 
-Base Sepolia contracts are deployed; the demo flow and current **non-production** windows are in `Base-Sepolia-deploy-report.md`. When the frontend points at testnet, do not copy the root `.env`. The backend defaults to mock X (`npm run backend:base-sepolia`); put a real Bearer into `backend/.env` later. Production defaults and owner actions are in `PRODUCTION-RUNBOOK.md`. This repository has not had an independent third-party audit.
+The current Base Sepolia deployment is recorded in the README:
+
+- XLottery `0x46C04AfDCbae97645B56Cf71EC71aa7E8b20fAa1`
+- XLotteryLogic `0x5EDecD51462b075905E1438E345D51bbC64bab5F`
+- Mock USDC `0xBc1787A69f14D8D6E75A5eeE16F3Fc98a8b6F448`
+
+An earlier contract, `0xE7C14bBd5499eC670597E6D09Fc1028661ae73FB`, is deprecated. Its deploy report and shortened demo windows are historical and live under `docs/history/`. The internal review of that older design is not in this repository. Do not treat it as a description of the current contracts.
+
+`npm run backend:base-sepolia` talks to the current XLottery and stays on mock X data until `backend/.env` has a real Bearer and `X_CLIENT_MODE=live`. If `X_CLIENT_MODE` is omitted, the process stops. Production defaults and owner actions are in `PRODUCTION-RUNBOOK.md`. When the frontend points at testnet, do not copy the root `.env`. The page's default address is the current XLottery above. This repository has not had an independent third-party audit.

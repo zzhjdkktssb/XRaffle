@@ -1,6 +1,7 @@
 const { ethers, network } = require("hardhat");
 const fs = require("fs");
 const path = require("path");
+const { VRF_V25, assertBaseSepolia, assertReceipt } = require("./lib/baseSepolia");
 
 const COORDINATOR_ABI = [
   "function createSubscription() external returns (uint256 subId)",
@@ -13,7 +14,7 @@ const COORDINATOR_ABI = [
 ];
 
 const FUND_AMOUNT = ethers.parseEther("0.05");
-const EXPECTED_COORDINATOR = "0x5C210eF41CD1a72de73bF76eC39637bB0d3d7BEE";
+const EXPECTED_COORDINATOR = VRF_V25.coordinator;
 
 function parseSubId(coordinator, receipt) {
   for (const log of receipt.logs) {
@@ -31,9 +32,7 @@ function parseSubId(coordinator, receipt) {
 
 async function main() {
   const net = await ethers.provider.getNetwork();
-  if (net.chainId !== 84532n) {
-    throw new Error(`Expected Base Sepolia 84532, got ${net.chainId}`);
-  }
+  assertBaseSepolia(net.chainId);
   const [deployer] = await ethers.getSigners();
   const coordinatorAddr = process.env.VRF_COORDINATOR || EXPECTED_COORDINATOR;
   if (coordinatorAddr.toLowerCase() !== EXPECTED_COORDINATOR.toLowerCase()) {
@@ -61,9 +60,7 @@ async function main() {
   const createTx = await coordinator.createSubscription();
   console.log("create_tx:", createTx.hash);
   const createReceipt = await createTx.wait(2);
-  if (createReceipt.status !== 1n && createReceipt.status !== 1) {
-    throw new Error(`createSubscription failed, status=${createReceipt.status} tx=${createTx.hash}`);
-  }
+  assertReceipt(createReceipt, "createSubscription");
   const subId = parseSubId(coordinator, createReceipt);
   console.log("subscription_id:", subId.toString());
   console.log("create_block:", createReceipt.blockNumber);
@@ -79,9 +76,7 @@ async function main() {
   const fundTx = await coordinator.fundSubscriptionWithNative(subId, { value: FUND_AMOUNT });
   console.log("fund_tx:", fundTx.hash);
   const fundReceipt = await fundTx.wait(2);
-  if (fundReceipt.status !== 1n && fundReceipt.status !== 1) {
-    throw new Error(`fundSubscriptionWithNative failed, status=${fundReceipt.status} tx=${fundTx.hash}`);
-  }
+  assertReceipt(fundReceipt, "fundSubscriptionWithNative");
   console.log("fund_block:", fundReceipt.blockNumber);
   console.log("fund_gas_used:", fundReceipt.gasUsed.toString());
 
@@ -106,8 +101,10 @@ async function main() {
     fundTx: fundTx.hash,
     coordinator: coordinatorAddr,
   };
-  const outPath = path.join(__dirname, "..", "vrf-subscription-base-sepolia.json");
-  fs.writeFileSync(outPath, JSON.stringify(out, null, 2) + "\n");
+  const outDir = path.join(__dirname, "..", "data");
+  fs.mkdirSync(outDir, { recursive: true });
+  const outPath = path.join(outDir, "vrf-subscription-base-sepolia.json");
+  fs.writeFileSync(outPath, JSON.stringify(out, null, 2) + "\n", { mode: 0o600 });
   console.log("wrote:", outPath);
 }
 

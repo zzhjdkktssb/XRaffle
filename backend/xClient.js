@@ -1,5 +1,6 @@
 const axios = require("axios");
 const crypto = require("crypto");
+const { hideSecret } = require("./config");
 
 /**
  * Official API origin from X API v2 OpenAPI 2.175 `servers` and current docs.x.com examples:
@@ -250,6 +251,27 @@ function collectRateLimitHeaders(headers) {
   return Object.keys(out).length ? out : null;
 }
 
+const SUPPORTED_INTERACTIONS = new Set([
+  "retweeted_by",
+  "liking_users",
+  "quote_tweets",
+  "replies",
+  "replied",
+  "search/recent",
+  "search/all",
+  "replies_all",
+]);
+
+function resolveInteraction(interactionType) {
+  const official = INTERACTION_PATHS[interactionType] || interactionType;
+  if (!SUPPORTED_INTERACTIONS.has(official)) {
+    throw new Error(
+      `Unsupported official interaction type "${interactionType}". Use retweeted_by, liking_users, quote_tweets, or replies.`
+    );
+  }
+  return official;
+}
+
 function isWriteApiUrl(url, method = "GET") {
   const upper = String(method || "GET").toUpperCase();
   if (upper === "GET" || upper === "HEAD" || upper === "OPTIONS") {
@@ -336,7 +358,7 @@ class MockXApiClient {
 
   async fetchInteractions(postId, interactionType = "retweeted_by") {
     assertXPostId(postId);
-    const official = INTERACTION_PATHS[interactionType] || interactionType;
+    const official = resolveInteraction(interactionType);
     const key = `${postId}:${interactionType}`;
     const officialKey = `${postId}:${official}`;
     const users = this.interactionsByKey[key] || this.interactionsByKey[officialKey] || this.interactionsByKey[postId] || [];
@@ -411,7 +433,7 @@ class LiveXApiClient {
     if (!bearerToken) {
       throw new Error("LiveXApiClient requires a bearer token");
     }
-    this.bearerToken = bearerToken;
+    hideSecret(this, "bearerToken", bearerToken);
     this.baseUrl = (baseUrl || DEFAULT_API_BASE).replace(/\/$/, "");
     this.http = http || axios;
     this.userFields = userFields || DEFAULT_USER_FIELDS;
@@ -751,19 +773,15 @@ class LiveXApiClient {
    */
   async fetchInteractions(postId, interactionType = "retweeted_by") {
     assertXPostId(postId);
-    const official = INTERACTION_PATHS[interactionType] || interactionType;
+    const official = resolveInteraction(interactionType);
     let result;
     if (official === "retweeted_by") result = await this.fetchRetweetedBy(postId);
     else if (official === "liking_users") result = await this.fetchLikingUsers(postId);
     else if (official === "quote_tweets") result = await this.fetchQuoteTweets(postId);
     else if (official === "replies" || official === "replied" || official === "search/recent") {
       result = await this.searchRepliesRecent(postId);
-    } else if (official === "search/all" || official === "replies_all") {
-      result = await this.searchRepliesAll(postId);
     } else {
-      throw new Error(
-        `Unsupported official interaction type "${interactionType}". Use retweeted_by, liking_users, quote_tweets, or replies.`
-      );
+      result = await this.searchRepliesAll(postId);
     }
     const users = result.users || [];
     const capReached = Boolean(result.capReached);
@@ -790,7 +808,7 @@ class XOAuth2PkceClient {
     liveUserClient,
   } = {}) {
     this.clientId = clientId;
-    this.clientSecret = clientSecret || null;
+    hideSecret(this, "clientSecret", clientSecret || null);
     this.redirectUri = redirectUri;
     this.http = http || axios;
     this.authorizeUrl = authorizeUrl || OAUTH_AUTHORIZE_URL;
@@ -829,6 +847,11 @@ class XOAuth2PkceClient {
   async exchangeAuthorizationCode({ code, codeVerifier, redirectUri, state }) {
     if (!code) throw new Error("authorization code is required");
     if (!codeVerifier) throw new Error("PKCE code_verifier is required");
+    if (state !== undefined && state !== null && typeof state !== "string") {
+      throw new Error("OAuth state must be a string when provided");
+    }
+    // Callers compare `state` to the server session. The token endpoint does not use it.
+    assertReadOnlyRequest("POST", this.tokenUrl);
     const body = new URLSearchParams({
       grant_type: "authorization_code",
       code,
@@ -836,9 +859,6 @@ class XOAuth2PkceClient {
       code_verifier: codeVerifier,
       client_id: this.clientId,
     });
-    if (state) {
-      // state is validated by the caller against the session; not required by the token endpoint.
-    }
     const headers = { "Content-Type": "application/x-www-form-urlencoded" };
     if (this.clientSecret) {
       const basic = Buffer.from(`${this.clientId}:${this.clientSecret}`).toString("base64");
@@ -850,6 +870,9 @@ class XOAuth2PkceClient {
       data: body.toString(),
       headers,
     });
+    if (!res || !res.data || !res.data.access_token) {
+      throw new Error("OAuth token endpoint did not return an access_token");
+    }
     return res.data;
   }
 
@@ -926,6 +949,7 @@ module.exports = {
   parseRetryAfterMs,
   RateLimitError,
   XApiError,
+  resolveInteraction,
   MockXApiClient,
   LiveXApiClient,
   XOAuth2PkceClient,

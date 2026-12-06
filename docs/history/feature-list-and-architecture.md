@@ -1,3 +1,5 @@
+> **Historical — early design, not the built system.** Version v0.5, dated 2026-11-26, before the contracts were finished. It describes ideas that the code does not implement (a Next.js app, stake returned in full on success, and the backend picking winners). Current behavior is `contracts/`, `backend/`, and `test/`. The current Base Sepolia deployment is in the repository README.
+
 # X Raffle project: feature list and smart-contract architecture design
 
 **Version**: v0.5  

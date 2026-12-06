@@ -8,7 +8,7 @@ Nothing in this repository constitutes an approved X Developer application. No l
 
 Official read-only support lives in `backend/xClient.js`, with ownership proof in `backend/bindings.js` and eligibility in `backend/lotteryBackend.js`.
 
-- Default client mode is `mock` (`X_CLIENT_MODE=mock`) when no bearer is present. `X_CLIENT_MODE=live` requires `X_BEARER_TOKEN` and still only uses official GET read endpoints (plus the official OAuth token URL, which is not called unless a login is explicitly started).
+- `X_CLIENT_MODE` must be set. If it is omitted, the process stops. It does not fall back to mock data or to the live API. `X_CLIENT_MODE=mock` is for local tests and is refused when `NODE_ENV=production`. `X_CLIENT_MODE=live` requires `X_BEARER_TOKEN` and still only uses official GET read endpoints (plus the official OAuth token URL, which is not called unless a login is explicitly started).
 - Official host: `https://api.x.com/2`. Older examples may still mention `https://api.twitter.com`; that is not the default.
 - Quotes use `GET /2/tweets/:id/quote_tweets` (not `quoted_by`, which does not exist in OpenAPI 2.175).
 - Reposts: `GET /2/tweets/:id/retweeted_by`.

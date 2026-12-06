@@ -1,3 +1,5 @@
+> **Historical.** Written on 2026-11-27, before the contract moved to Chainlink VRF v2.5 and before either Base Sepolia deployment. It describes an older design. The current contracts are in the repository README. Do not follow this note as deploy instructions; use `../../DEPLOY.md`.
+
 # Base Sepolia deploy prep report
 
 **Date**: 2026-11-27 (Asia/Shanghai, UTC+8)  
