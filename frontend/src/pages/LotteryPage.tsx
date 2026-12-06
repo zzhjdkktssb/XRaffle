@@ -157,7 +157,7 @@ export function LotteryPage() {
     return <Missing message="Raffle id is not a number." />
   }
   if (lotteryRead.isPending || globals.isPending) {
-    return <div className="h-48 animate-pulse rounded-xl bg-muted" />
+    return <div className="h-48 animate-pulse rounded-lg bg-muted" />
   }
   if (lotteryRead.error) {
     return (
@@ -201,17 +201,22 @@ export function LotteryPage() {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <p className="text-xs text-muted-foreground">Raffle #{idText}</p>
-          <h1 className="font-display text-3xl break-all">{lottery.xPostId}</h1>
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="font-mono text-[11px] text-muted-foreground">Raffle #{idText}</p>
+          <h1 className="font-mono text-xl tracking-tight break-all sm:text-3xl">{lottery.xPostId}</h1>
           <div className="mt-2 flex flex-wrap items-center gap-2">
             <StatusBadge status={lottery.status} />
             {lottery.status === 0 ? <span className="text-sm text-muted-foreground">Not staked yet</span> : null}
-            {paused ? <span className="text-sm text-destructive">Contract paused</span> : null}
+            {paused ? (
+              <span className="inline-flex items-center gap-1.5 text-sm text-muted-foreground">
+                <span className="size-1.5 rounded-full bg-red-400" aria-hidden="true" />
+                Contract paused
+              </span>
+            ) : null}
           </div>
         </div>
-        <Button asChild variant="outline">
+        <Button asChild variant="outline" className="shrink-0">
           <Link to="/">Back to list</Link>
         </Button>
       </div>
@@ -253,7 +258,7 @@ export function LotteryPage() {
 
       {link ? (
         <p className="text-sm">
-          <a className="underline" href={link} target="_blank" rel="noreferrer">
+          <a className="underline underline-offset-4" href={link} target="_blank" rel="noreferrer">
             View this post on X
           </a>
           <span className="text-muted-foreground">. This only opens the page; it will not like, follow, or repost for you.</span>
@@ -263,7 +268,7 @@ export function LotteryPage() {
       )}
       {explorer ? (
         <p className="text-sm">
-          <a className="underline" href={explorer} target="_blank" rel="noreferrer">
+          <a className="underline underline-offset-4" href={explorer} target="_blank" rel="noreferrer">
             View contract on Basescan
           </a>
         </p>
@@ -534,8 +539,8 @@ function Missing({ message }: { message: string }) {
 function Fact({ label, value }: { label: string; value: string }) {
   return (
     <div>
-      <p className="text-xs text-muted-foreground">{label}</p>
-      <p className="break-all">{value}</p>
+      <p className="text-[11px] text-muted-foreground">{label}</p>
+      <p className="break-all font-mono text-[13px] leading-5 tabular-nums">{value}</p>
     </div>
   )
 }
@@ -697,7 +702,7 @@ function RosterCard({
       </CardHeader>
       <CardContent className="space-y-3">
         <Label htmlFor="roster">Local demo roster, one address per line</Label>
-        <Textarea id="roster" rows={5} value={text} onChange={(event) => setText(event.target.value)} placeholder="0x..." />
+        <Textarea id="roster" className="font-mono text-xs" rows={5} value={text} onChange={(event) => setText(event.target.value)} placeholder="0x..." />
         <div className="flex flex-wrap gap-2">
           <Button
             type="button"
@@ -717,7 +722,7 @@ function RosterCard({
           </Button>
         </div>
         {formError ? <p className="text-sm text-destructive">{formError}</p> : null}
-        <p className="text-xs text-muted-foreground break-all">
+        <p className="font-mono text-xs break-all text-muted-foreground">
           Local root: {tree ? tree.root : "empty roster or invalid address"}
           {lottery.participantCount > 0n ? ` · on-chain count ${lottery.participantCount.toString()}` : ""}
         </p>
@@ -751,7 +756,7 @@ function RosterCard({
         {challengeOpen && me && getAddress(lottery.organizer) !== me ? (
           <div className="space-y-2 border-t pt-3">
             <Label htmlFor="challenge">Challenge reason hash</Label>
-            <Input id="challenge" value={reason} onChange={(event) => setReason(event.target.value.trim())} />
+            <Input id="challenge" className="font-mono text-xs" value={reason} onChange={(event) => setReason(event.target.value.trim())} />
             <Button
               variant="outline"
               disabled={busy || !/^0x[0-9a-fA-F]{64}$/.test(reason)}
@@ -982,6 +987,7 @@ function DisputeCard({
             <Label htmlFor="evidence">Evidence hash (optional, 64 hex chars)</Label>
             <Input
               id="evidence"
+              className="font-mono text-xs"
               value={evidence}
               onChange={(event) => setEvidence(event.target.value.trim())}
               placeholder="0x plus 64 hex chars; leave empty for all zeros"
@@ -1094,9 +1100,9 @@ function CouncilCard({
         {isCouncil ? (
           <div className="space-y-2">
             <Label htmlFor="council-target">Compensate target address</Label>
-            <Input id="council-target" value={target} onChange={(event) => setTarget(event.target.value.trim())} placeholder="0x..." />
+            <Input id="council-target" className="font-mono text-xs" value={target} onChange={(event) => setTarget(event.target.value.trim())} placeholder="0x..." />
             <Label htmlFor="council-amount">Amount ({symbol}）</Label>
-            <Input id="council-amount" value={amount} onChange={(event) => setAmount(event.target.value)} placeholder="0" />
+            <Input id="council-amount" className="font-mono tabular-nums" value={amount} onChange={(event) => setAmount(event.target.value)} placeholder="0" />
             <div className="flex flex-wrap gap-2">
               <Button
                 variant="outline"

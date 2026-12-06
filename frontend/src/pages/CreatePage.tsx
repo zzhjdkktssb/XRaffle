@@ -139,8 +139,8 @@ export function CreatePage() {
   return (
     <div className="mx-auto max-w-xl space-y-4">
       <div>
-        <h1 className="font-display text-3xl">Create a giveaway</h1>
-        <p className="mt-2 text-sm leading-6 text-muted-foreground">
+        <h1 className="font-display text-2xl sm:text-3xl">Create a giveaway</h1>
+        <p className="mt-2 text-sm leading-normal text-muted-foreground">
           You can create only, or approve and call createAndStake in one flow to lock the prize immediately. Unstaked raffles stay in “Created”.
         </p>
       </div>
@@ -167,6 +167,7 @@ export function CreatePage() {
               <Label htmlFor="post">X post ID</Label>
               <Input
                 id="post"
+                className="font-mono"
                 value={postId}
                 onChange={(event) => setPostId(event.target.value)}
                 placeholder="e.g. 1234567890123456789"
@@ -178,6 +179,7 @@ export function CreatePage() {
                 <Label htmlFor="prize">Stated prize{symbol ? ` (${symbol})` : ""}</Label>
                 <Input
                   id="prize"
+                  className="font-mono tabular-nums"
                   inputMode="decimal"
                   value={prize}
                   onChange={(event) => setPrize(event.target.value)}
@@ -188,6 +190,7 @@ export function CreatePage() {
                 <Label htmlFor="winners">Winner count (max 100)</Label>
                 <Input
                   id="winners"
+                  className="font-mono tabular-nums"
                   inputMode="numeric"
                   value={winners}
                   onChange={(event) => setWinners(event.target.value)}
@@ -199,6 +202,7 @@ export function CreatePage() {
               <Label htmlFor="when">Draw time</Label>
               <Input
                 id="when"
+                className="font-mono tabular-nums"
                 type="datetime-local"
                 value={drawTime}
                 onChange={(event) => setDrawTime(event.target.value)}
@@ -207,7 +211,7 @@ export function CreatePage() {
             </div>
             <div className="space-y-2">
               <Label htmlFor="token">Stake token</Label>
-              <Input id="token" value={token} onChange={(event) => setToken(event.target.value)} />
+              <Input id="token" className="font-mono text-xs" value={token} onChange={(event) => setToken(event.target.value)} />
               <p className="text-xs text-muted-foreground">
                 {decimals !== undefined && symbol
                   ? `On chain: ${symbol}, ${decimals} decimals. Amounts are converted with parseUnits using this decimals().`
@@ -219,7 +223,7 @@ export function CreatePage() {
               <input type="checkbox" checked={stakeNow} onChange={(event) => setStakeNow(event.target.checked)} />
               Stake at creation (approve, then createAndStake)
             </label>
-            <Button type="submit" size="lg" disabled={busy || blocked || decimals === undefined}>
+            <Button className="w-full" type="submit" size="lg" disabled={busy || blocked || decimals === undefined}>
               {busy ? "Waiting for wallet and on-chain confirmation…" : stakeNow ? "Approve, create, and stake" : "Create only, stake later"}
             </Button>
           </form>
@@ -227,7 +231,7 @@ export function CreatePage() {
       </Card>
       <TxNotice hash={hash} error={error ? new Error(explainError(error)) : undefined} pending={busy} />
       <p className="text-sm">
-        <Link className="underline" to="/">
+        <Link className="text-muted-foreground underline underline-offset-4 hover:text-foreground" to="/">
           Back to raffle list
         </Link>
       </p>
