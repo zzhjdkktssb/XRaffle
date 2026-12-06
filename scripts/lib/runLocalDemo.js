@@ -163,9 +163,9 @@ async function runLocalDemo({
         // fall through to create
       } else if (status < STATUS.Drawn || (status === STATUS.Drawn && winners.length === 0)) {
         id = latest;
-        steps.push(`继续已有抽奖 #${id}`);
+        steps.push(`Continuing existing lottery #${id}`);
       } else {
-        steps.push(`已有抽奖 #${latest} 已开奖，将新建一场`);
+        steps.push(`Existing lottery #${latest} already drawn; creating a new one`);
       }
     }
   }
@@ -196,7 +196,7 @@ async function runLocalDemo({
       postId,
       provider,
     });
-    steps.push(`已创建并质押抽奖 #${id}`);
+    steps.push(`Created and staked lottery #${id}`);
   }
 
   let lot = await lottery.getLottery(id);
@@ -207,7 +207,7 @@ async function runLocalDemo({
     const tokenContract = new ethers.Contract(token, ERC20_ABI, organizer);
     await (await tokenContract.approve(await lottery.getAddress(), lot.prizeValue)).wait();
     await (await lottery.connect(organizer).stakeForLottery(id)).wait();
-    steps.push("已完成 100% 质押");
+    steps.push("Completed 100% stake");
     lot = await lottery.getLottery(id);
     status = Number(lot.status);
   }
@@ -220,7 +220,7 @@ async function runLocalDemo({
   if (status === STATUS.Staked && (!lot.participantsRoot || /^0x0+$/.test(lot.participantsRoot))) {
     await warpTo(provider, Number(lot.drawTime));
     collected = await backend.snapshotAndSubmit(id, postId, "retweeted_by");
-    steps.push(`已提交模拟 Premium Merkle root（合格 ${collected.addresses.length} 人，来自 mock /users/me）`);
+    steps.push(`Submitted mock Premium Merkle root (${collected.addresses.length} eligible from mock /users/me)`);
     lot = await lottery.getLottery(id);
   } else {
     collected = await backend.collectEligibleParticipants(postId, "retweeted_by");
@@ -238,7 +238,7 @@ async function runLocalDemo({
     const drawTime = Number(lot.drawTime);
     await warpTo(provider, Math.max(snapshotTime + challengePeriod + 1, drawTime));
     await (await lottery.lockSnapshot(id)).wait();
-    steps.push("已快进挑战期并锁定快照");
+    steps.push("Advanced challenge period and locked snapshot");
     lot = await lottery.getLottery(id);
     status = Number(lot.status);
   }
@@ -247,14 +247,14 @@ async function runLocalDemo({
     const drawTime = Number((await lottery.getLottery(id)).drawTime);
     await warpTo(provider, drawTime);
     await (await lottery.requestDraw(id)).wait();
-    steps.push("已请求开奖（模拟 VRF）");
+    steps.push("Requested draw (mock VRF)");
     lot = await lottery.getLottery(id);
     status = Number(lot.status);
   }
 
   if (status === STATUS.Drawing) {
     const requestId = await fulfillVrf(lottery, coordinator);
-    steps.push(`已履约模拟 VRF（requestId ${requestId.toString()}）`);
+    steps.push(`Fulfilled mock VRF (requestId ${requestId.toString()})`);
     lot = await lottery.getLottery(id);
     status = Number(lot.status);
   }
@@ -265,9 +265,9 @@ async function runLocalDemo({
     const result = await backend.finalizeDraw(id, { timeoutMs: 10_000, pollMs: 100 });
     winners = result.winners;
     randomWord = result.randomWord;
-    steps.push(`已按链上随机数公示中奖者（${winners.length} 人）`);
+    steps.push(`Published winners from on-chain randomness (${winners.length})`);
   } else if (winners.length > 0) {
-    steps.push("中奖名单已在链上，跳过 setWinners");
+    steps.push("Winners already on chain; skipping setWinners");
   }
 
   return {

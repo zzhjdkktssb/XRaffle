@@ -20,7 +20,7 @@ async function forward(rpcUrl: string, request: JsonRpcRequest) {
     body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: request.method, params: request.params ?? [] }),
   })
   const body = (await response.json()) as { result?: unknown; error?: { message?: string } }
-  if (body.error) throw new Error(body.error.message || "本地节点拒绝了请求")
+  if (body.error) throw new Error(body.error.message || "Local node rejected the request")
   return body.result
 }
 
@@ -36,7 +36,7 @@ export function createLocalDemoConnectors(chain: Chain, rpcUrl: string) {
       let connected = false
       return createConnector(() => ({
         id: `local-demo-${account.address.toLowerCase()}`,
-        name: `本地演示 ${demo.name}`,
+        name: `Local demo ${demo.name}`,
         type: "localDemo",
         async connect({ withCapabilities = false } = {}) {
           connected = true
@@ -60,7 +60,7 @@ export function createLocalDemoConnectors(chain: Chain, rpcUrl: string) {
           return connected
         },
         async switchChain({ chainId }) {
-          if (chainId !== chain.id) throw new Error("本地演示账户只用于 Hardhat 链 31337")
+          if (chainId !== chain.id) throw new Error("Local demo accounts are only for Hardhat chain 31337")
           return chain
         },
         onAccountsChanged() {},
@@ -78,7 +78,7 @@ export function createLocalDemoConnectors(chain: Chain, rpcUrl: string) {
               }
               if (method === "personal_sign") {
                 const message = params?.[0]
-                if (typeof message !== "string") throw new Error("签名内容无效")
+                if (typeof message !== "string") throw new Error("Invalid signature payload")
                 return wallet.signMessage({ message: { raw: message as Hex } })
               }
               if (method === "eth_sendTransaction") {
@@ -95,10 +95,10 @@ export function createLocalDemoConnectors(chain: Chain, rpcUrl: string) {
               if (method === "wallet_switchEthereumChain") {
                 const request = params?.[0]
                 if (!request || typeof request !== "object" || !("chainId" in request)) {
-                  throw new Error("缺少目标链")
+                  throw new Error("Missing target chain")
                 }
                 const next = fromHex((request as { chainId: Hex }).chainId, "number")
-                if (next !== chain.id) throw new Error("本地演示账户只用于 Hardhat 链 31337")
+                if (next !== chain.id) throw new Error("Local demo accounts are only for Hardhat chain 31337")
                 return null
               }
               return forward(rpcUrl, { method, params })

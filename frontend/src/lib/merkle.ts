@@ -35,7 +35,7 @@ export function rosterContentHash(accounts: readonly Address[]): Hex {
 
 export function buildStandardTree(accounts: readonly Address[]) {
   const ordered = sortAddresses(accounts)
-  if (ordered.length === 0) throw new Error("名单是空的")
+  if (ordered.length === 0) throw new Error("Roster is empty")
   const entries = ordered.map((address, index) => ({
     index,
     address,
