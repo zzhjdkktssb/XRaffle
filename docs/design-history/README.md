@@ -4,7 +4,7 @@ The project owner has no coding background and redesigns the UI over time with G
 
 ## v3 Motion-first (December 2026)
 
-Shipped in this pull request. The page leads with a short line and an animated story: the prize is locked, Chainlink VRF draws a winner, and the winner claims. Longer sentences from the previous UI stay on the page, inside info popovers, Learn more, collapsible panels, and the footer. Mint (`#6ee7b7`) marks locked and verified states. Primary buttons stay white.
+Shipped in [pull request #10](https://github.com/zzhjdkktssb/XRaffle/pull/10). The page leads with a short line and an animated story: the prize is locked, Chainlink VRF draws a winner, and the winner claims. Longer sentences from the previous UI stay on the page, inside info popovers, Learn more, collapsible panels, and the footer. Mint (`#6ee7b7`) marks locked and verified states. Primary buttons stay white.
 
 The numbers are read from the contract the app already calls. Raffle count is `nextLotteryId`. Total prizes is the sum of `prizeValue` on the raffles the home page already loads (the latest 50). Collateral is shown as 100% because the protocol locks the full stated prize; the existing sentence still says the organizer locks 100%. These shots are the live Base Sepolia UI for XLottery `0x46C04AfDCbae97645B56Cf71EC71aa7E8b20fAa1`. Raffles #0 and #1 are both marked distributed at 10 mUSDC, so the strip reads 2 raffles and 20 mUSDC.
 
