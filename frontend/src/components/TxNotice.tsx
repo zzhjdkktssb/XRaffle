@@ -1,7 +1,8 @@
+import { CopyButton } from "@/components/v3/AddressChip.tsx"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { appConfig } from "@/config.ts"
 import { explainError } from "@/lib/errors.ts"
-import { basescanTx } from "@/lib/format.ts"
+import { basescanTx, shortAddress } from "@/lib/format.ts"
 
 export function TxNotice({
   hash,
@@ -20,14 +21,19 @@ export function TxNotice({
       <AlertDescription>
         {error ? explainError(error) : null}
         {hash ? (
-          <span className="mt-1 block font-mono text-xs break-all">
+          <span className="addr" style={{ marginTop: "0.35rem" }}>
+            <span className="sr-only">{hash}</span>
             {explorer ? (
-              <a className="underline underline-offset-4" href={explorer} target="_blank" rel="noreferrer">
-                {hash}
+              <a className="link" href={explorer} target="_blank" rel="noreferrer">
+                {shortAddress(hash)}
+                <span className="sr-only"> (opens in a new tab)</span>
               </a>
             ) : (
-              hash
+              <span className="addr-text" title={hash}>
+                {shortAddress(hash)}
+              </span>
             )}
+            <CopyButton value={hash} label="Copy transaction hash" />
           </span>
         ) : null}
       </AlertDescription>

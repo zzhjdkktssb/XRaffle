@@ -7,6 +7,7 @@ import { Toaster } from "@/components/ui/sonner"
 import App from "./App.tsx"
 import { queryClient, wagmiConfig } from "./wagmi.ts"
 import "./index.css"
+import "./v3.css"
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

@@ -20,8 +20,8 @@ export function WalletButton() {
   const wrongChain = isConnected && chainId !== appConfig.chainId
 
   return (
-    <>
-      <Button variant={isConnected ? "outline" : "default"} size="lg" onClick={() => setOpen(true)}>
+    <div className="wallet-slot">
+      <Button variant={isConnected ? "outline" : "default"} onClick={() => setOpen(true)}>
         {isConnected && address ? shortAddress(address) : "Connect wallet"}
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
@@ -33,7 +33,7 @@ export function WalletButton() {
             </DialogDescription>
           </DialogHeader>
           {wrongChain ? (
-            <div className="rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm">
+            <div className="warn-box text-sm">
               <p>This wallet is on another chain. Switch to {chainLabel} before signing.</p>
               <Button
                 className="mt-3"
@@ -76,6 +76,6 @@ export function WalletButton() {
           {error ? <p className="text-sm text-destructive">{error.message}</p> : null}
         </DialogContent>
       </Dialog>
-    </>
+    </div>
   )
 }
