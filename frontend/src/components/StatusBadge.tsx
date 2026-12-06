@@ -1,22 +1,22 @@
-import { Badge } from "@/components/ui/badge"
 import { statusLabel } from "@/lib/format.ts"
 
-const TONE = [
-  "bg-secondary text-secondary-foreground",
-  "bg-amber-100 text-amber-950",
-  "bg-sky-100 text-sky-950",
-  "bg-indigo-100 text-indigo-950",
-  "bg-emerald-100 text-emerald-950",
-  "bg-emerald-700 text-white",
-  "bg-destructive/15 text-destructive",
-  "bg-stone-700 text-white",
-  "bg-stone-200 text-stone-700",
+const DOT = [
+  "bg-neutral-500",
+  "bg-emerald-400",
+  "bg-neutral-300",
+  "bg-amber-400",
+  "bg-emerald-400",
+  "bg-emerald-400",
+  "bg-red-400",
+  "bg-emerald-400",
+  "bg-neutral-500",
 ]
 
 export function StatusBadge({ status }: { status: number }) {
   return (
-    <Badge variant="outline" className={`border-transparent ${TONE[status] ?? ""}`}>
+    <span className="inline-flex h-6 items-center gap-1.5 rounded-full border border-border bg-transparent px-2 text-xs font-medium text-foreground">
+      <span className={`size-1.5 shrink-0 rounded-full ${DOT[status] ?? "bg-neutral-500"}`} aria-hidden="true" />
       {statusLabel(status)}
-    </Badge>
+    </span>
   )
 }
