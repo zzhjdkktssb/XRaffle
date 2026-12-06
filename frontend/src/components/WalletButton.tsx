@@ -47,7 +47,7 @@ export function WalletButton() {
           ) : null}
           {isConnected && address ? (
             <div className="space-y-3 text-sm">
-              <p className="font-mono break-all">{address}</p>
+              <p className="font-mono text-xs break-all">{address}</p>
               <Button variant="outline" onClick={() => disconnect()}>
                 Disconnect
               </Button>
