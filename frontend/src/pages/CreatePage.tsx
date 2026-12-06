@@ -57,11 +57,11 @@ export function CreatePage() {
     event.preventDefault()
     setError(undefined)
     if (!isConnected || !address) {
-      setError(new Error("先连接举办方钱包。"))
+      setError(new Error("Connect the organizer wallet first."))
       return
     }
     if (!/^\d{1,19}$/.test(postId.trim())) {
-      setError(new Error("帖子 ID 必须是 1 到 19 位数字。"))
+      setError(new Error("Post ID must be 1 to 19 digits."))
       return
     }
     if (!tokenAddress) {
@@ -74,11 +74,11 @@ export function CreatePage() {
     }
     const winnerCount = Number(winners)
     if (!Number.isInteger(winnerCount) || winnerCount < 1 || winnerCount > 100) {
-      setError(new Error("中奖人数要是 1 到 100 的整数。"))
+      setError(new Error("Winner count must be an integer from 1 to 100."))
       return
     }
     if (decimals === undefined || !Number.isInteger(decimals)) {
-      setError(new Error("还没读到这枚代币的 decimals()。"))
+      setError(new Error("Could not read this token’s decimals() yet."))
       return
     }
     let prizeValue: bigint
@@ -106,7 +106,7 @@ export function CreatePage() {
           functionName: "approve",
           args: [appConfig.lottery, prizeValue],
         })
-        if (!client) throw new Error("读节点还没准备好")
+        if (!client) throw new Error("RPC client is not ready yet")
         await client.waitForTransactionReceipt({ hash: approved })
       }
       const txHash = await writeContractAsync({
@@ -116,7 +116,7 @@ export function CreatePage() {
         args: [postId.trim(), prizeValue, tokenAddress, BigInt(unix), BigInt(winnerCount)],
       })
       setHash(txHash)
-      if (!client) throw new Error("读节点还没准备好")
+      if (!client) throw new Error("RPC client is not ready yet")
       const receipt = await client.waitForTransactionReceipt({ hash: txHash })
       let createdId: bigint | undefined
       for (const log of receipt.logs) {
@@ -139,43 +139,43 @@ export function CreatePage() {
   return (
     <div className="mx-auto max-w-xl space-y-4">
       <div>
-        <h1 className="font-display text-3xl">创建一场赠奖</h1>
+        <h1 className="font-display text-3xl">Create a giveaway</h1>
         <p className="mt-2 text-sm leading-6 text-muted-foreground">
-          可以只创建，也可以在同一笔流程里先批准再调用 createAndStake，把奖金一次性锁进合约。未质押的活动会停在「已创建」。
+          You can create only, or approve and call createAndStake in one flow to lock the prize immediately. Unstaked raffles stay in “Created”.
         </p>
       </div>
       {!isConnected ? (
         <Alert>
-          <AlertTitle>还没连接钱包</AlertTitle>
-          <AlertDescription>连接举办方钱包后才能签名。现在也可以先把表单填好。</AlertDescription>
+          <AlertTitle>Wallet not connected</AlertTitle>
+          <AlertDescription>Connect the organizer wallet to sign. You can still fill the form now.</AlertDescription>
         </Alert>
       ) : null}
       {blocked ? (
         <Alert variant="destructive">
-          <AlertTitle>这枚代币不在白名单里</AlertTitle>
-          <AlertDescription>合约打开了质押代币白名单。换成已允许的代币，或请所有者先调用 setStakeTokenAllowed。</AlertDescription>
+          <AlertTitle>Token is not on the whitelist</AlertTitle>
+          <AlertDescription>Stake-token whitelist is enabled. Switch to an allowed token, or ask the owner to call setStakeTokenAllowed first.</AlertDescription>
         </Alert>
       ) : null}
       <Card>
         <CardHeader>
-          <CardTitle>活动条件</CardTitle>
-          <CardDescription>帖子 ID 只记在链上，必须是 1 到 19 位数字。页面不会拿它去请求 X。</CardDescription>
+          <CardTitle>Raffle terms</CardTitle>
+          <CardDescription>The post ID is stored on chain only and must be 1 to 19 digits. This page never requests X with it.</CardDescription>
         </CardHeader>
         <CardContent>
           <form className="space-y-4" onSubmit={onSubmit}>
             <div className="space-y-2">
-              <Label htmlFor="post">X 帖子 ID</Label>
+              <Label htmlFor="post">X post ID</Label>
               <Input
                 id="post"
                 value={postId}
                 onChange={(event) => setPostId(event.target.value)}
-                placeholder="例如 1234567890123456789"
+                placeholder="e.g. 1234567890123456789"
                 required
               />
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-2">
-                <Label htmlFor="prize">宣称奖金{symbol ? `（${symbol}）` : ""}</Label>
+                <Label htmlFor="prize">Stated prize{symbol ? ` (${symbol})` : ""}</Label>
                 <Input
                   id="prize"
                   inputMode="decimal"
@@ -185,7 +185,7 @@ export function CreatePage() {
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="winners">中奖人数（最多 100）</Label>
+                <Label htmlFor="winners">Winner count (max 100)</Label>
                 <Input
                   id="winners"
                   inputMode="numeric"
@@ -196,7 +196,7 @@ export function CreatePage() {
               </div>
             </div>
             <div className="space-y-2">
-              <Label htmlFor="when">开奖时间</Label>
+              <Label htmlFor="when">Draw time</Label>
               <Input
                 id="when"
                 type="datetime-local"
@@ -206,21 +206,21 @@ export function CreatePage() {
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="token">质押代币</Label>
+              <Label htmlFor="token">Stake token</Label>
               <Input id="token" value={token} onChange={(event) => setToken(event.target.value)} />
               <p className="text-xs text-muted-foreground">
                 {decimals !== undefined && symbol
-                  ? `链上读到 ${symbol}，小数位 ${decimals}。金额按这个 decimals() 用 parseUnits 换算。`
-                  : "正在读取 decimals() 和 symbol()。读不到时不能创建。"}
-                {allowed === true ? " 这枚代币已在白名单中。" : ""}
+                  ? `On chain: ${symbol}, ${decimals} decimals. Amounts are converted with parseUnits using this decimals().`
+                  : "Reading decimals() and symbol(). Creation is blocked until they load."}
+                {allowed === true ? " This token is on the whitelist." : ""}
               </p>
             </div>
             <label className="flex items-center gap-2 text-sm">
               <input type="checkbox" checked={stakeNow} onChange={(event) => setStakeNow(event.target.checked)} />
-              创建时一并质押（先批准，再调用 createAndStake）
+              Stake at creation (approve, then createAndStake)
             </label>
             <Button type="submit" size="lg" disabled={busy || blocked || decimals === undefined}>
-              {busy ? "等待钱包和链上确认…" : stakeNow ? "批准、创建并质押" : "只创建，稍后再质押"}
+              {busy ? "Waiting for wallet and on-chain confirmation…" : stakeNow ? "Approve, create, and stake" : "Create only, stake later"}
             </Button>
           </form>
         </CardContent>
@@ -228,7 +228,7 @@ export function CreatePage() {
       <TxNotice hash={hash} error={error ? new Error(explainError(error)) : undefined} pending={busy} />
       <p className="text-sm">
         <Link className="underline" to="/">
-          返回活动列表
+          Back to raffle list
         </Link>
       </p>
     </div>

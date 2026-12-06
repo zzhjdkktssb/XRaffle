@@ -7,7 +7,7 @@ const { DEMO_POST_ID } = require("../backend/mockParticipants");
 function readFrontendEnv() {
   const envPath = path.join(__dirname, "..", "frontend", ".env.local");
   if (!fs.existsSync(envPath)) {
-    throw new Error("未找到 frontend/.env.local。请先运行 npm run local:setup（不要把仓库根目录的 .env 复制到 frontend/）。");
+    throw new Error("frontend/.env.local not found. Run npm run local:setup first (do not copy the repo-root .env into frontend/).");
   }
   const out = {};
   for (const line of fs.readFileSync(envPath, "utf8").split(/\r?\n/)) {
@@ -35,17 +35,17 @@ function parseArgs(argv) {
 async function main() {
   const net = await ethers.provider.getNetwork();
   if (net.chainId !== 31337n) {
-    throw new Error(`local-demo.js 只能在本地 Hardhat 节点 (chainId 31337) 上运行，当前是 ${net.chainId}`);
+    throw new Error(`local-demo.js only runs on a local Hardhat node (chainId 31337); current is ${net.chainId}`);
   }
   if (network.name !== "localhost" && network.name !== "hardhat") {
-    throw new Error(`拒绝在网络 ${network.name} 上运行本地演示`);
+    throw new Error(`Refusing to run the local demo on network ${network.name}`);
   }
 
   const frontEnv = readFrontendEnv();
   const lotteryAddress = frontEnv.VITE_XLOTTERY_ADDRESS;
   const stakeToken = frontEnv.VITE_STAKE_TOKEN_ADDRESS;
   if (!lotteryAddress || !stakeToken) {
-    throw new Error("frontend/.env.local 缺少 VITE_XLOTTERY_ADDRESS 或 VITE_STAKE_TOKEN_ADDRESS，请先 npm run local:setup");
+    throw new Error("frontend/.env.local is missing VITE_XLOTTERY_ADDRESS or VITE_STAKE_TOKEN_ADDRESS; run npm run local:setup first");
   }
 
   const flags = parseArgs(process.argv.slice(2));
@@ -64,28 +64,28 @@ async function main() {
     postId: DEMO_POST_ID,
   });
 
-  console.log("\n=== 本地演示开奖完成（模拟蓝 V，无 X API）===");
-  console.log("抽奖 ID:", result.lotteryId);
+  console.log("\n=== Local demo draw complete (mock Premium, no X API) ===");
+  console.log("Lottery ID:", result.lotteryId);
   for (const step of result.steps) {
     console.log(" -", step);
   }
-  console.log("合格参与者:");
+  console.log("Eligible participants:");
   for (const address of result.eligible) {
     console.log(" ", address);
   }
   if (result.rejected && result.rejected.length) {
-    console.log("被过滤（非蓝 V 或未绑定）:");
+    console.log("Filtered out (not Premium or unbound):");
     for (const row of result.rejected) {
       console.log(" ", `${row.xUserId}: ${row.reason}`);
     }
   }
-  console.log("中奖地址:");
+  console.log("Winner addresses:");
   for (const address of result.winners) {
     console.log(" ", address);
   }
-  console.log("\n下一步：打开 http://127.0.0.1:5173 查看中奖公示。");
-  console.log("提起争议请改连中奖账户（本地账户 #1 或 #2）。暂停/恢复、补偿或驳回请用本地组织者 #0。");
-  console.log("标记已发奖后如需退回质押，先在页面上「快进争议窗口」。");
+  console.log("\nNext: open http://127.0.0.1:5173 to view the winner board.");
+  console.log("To raise a dispute, switch to a winner account (local #1 or #2). Pause/unpause, compensate, or dismiss with local organizer #0.");
+  console.log("After marking prizes distributed, advance the dispute window on the page before refunding stake.");
 }
 
 main()

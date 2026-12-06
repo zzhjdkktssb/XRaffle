@@ -1,34 +1,34 @@
 const REASONS: Array<[string, string]> = [
-  ["Not organizer", "只有举办方可以执行这一步。"],
-  ["Not authorized backend", "当前钱包不是合约里的已授权后端，不能提交快照或中奖名单。"],
-  ["Invalid status", "这场活动的当前状态不允许这个操作。"],
-  ["Challenge period not ended", "挑战期还没结束，暂时不能锁定快照。"],
-  ["No root", "还没有参与者 Merkle 根。"],
-  ["Too early", "还没到开奖时间。"],
-  ["Not locked", "快照还没锁定。"],
-  ["Proofs required", "当前部署要求使用带 Merkle 证明的方式提交中奖者。"],
-  ["Not drawn yet", "Chainlink 随机数还没回写。"],
-  ["Winners already set", "中奖名单已经写过了。"],
-  ["Invalid winner count", "中奖人数和创建时填写的人数不一致。"],
-  ["Winner not in snapshot", "有中奖地址不在已提交的 Merkle 快照里。"],
-  ["Not drawn", "活动还没到已开奖状态。"],
-  ["Not completed", "要等状态变成「已标记发放」之后才能退回剩余质押。"],
-  ["Dispute window open", "争议窗口还开着，暂时不能退回质押。"],
-  ["Dispute open", "这场活动还有未结束的争议。"],
-  ["Not eligible to dispute", "保证金为 0 时，只有举办方、合约所有者、理事会或已列出的中奖者可以提出争议。"],
-  ["Dispute window closed", "争议窗口已经关闭。"],
-  ["Dispute already open", "这场活动已经有一条未结束的争议。"],
-  ["Cannot cancel", "这个状态不能取消。已开奖之后不能用取消来退回质押。"],
-  ["VRF timeout not reached", "随机数请求还没超过链上设定的等待上限，暂时不能取消。"],
-  ["Paused", "合约已暂停，普通路径停用。"],
-  ["Not a listed winner", "这个地址不在中奖名单里。"],
-  ["Insufficient stake", "剩余质押不够支付这笔金额。"],
-  ["Zero stake token", "质押代币地址无效。"],
-  ["Invalid prize value", "奖金必须大于 0。"],
-  ["Empty post id", "请填写活动帖 ID。"],
-  ["Draw time must be in future", "开奖时间必须晚于当前区块时间。"],
-  ["User rejected", "你在钱包里拒绝了这笔交易。"],
-  ["insufficient funds", "钱包里的测试 ETH 不够支付 gas。"],
+  ["Not organizer", "Only the organizer can take this step."],
+  ["Not authorized backend", "This wallet is not an authorized backend on the contract, so it cannot submit the snapshot or winners."],
+  ["Invalid status", "This raffle’s current status does not allow that action."],
+  ["Challenge period not ended", "The challenge period has not ended yet, so the snapshot cannot be locked."],
+  ["No root", "There is no participants Merkle root yet."],
+  ["Too early", "Draw time has not been reached yet."],
+  ["Not locked", "The snapshot is not locked yet."],
+  ["Proofs required", "This deployment requires submitting winners with Merkle proofs."],
+  ["Not drawn yet", "Chainlink randomness has not been written back yet."],
+  ["Winners already set", "The winner list has already been written."],
+  ["Invalid winner count", "The winner count does not match what was set at creation."],
+  ["Winner not in snapshot", "A winner address is not in the submitted Merkle snapshot."],
+  ["Not drawn", "The raffle has not reached the Drawn status yet."],
+  ["Not completed", "Wait until status is “Marked distributed” before refunding remaining stake."],
+  ["Dispute window open", "The dispute window is still open, so stake cannot be refunded yet."],
+  ["Dispute open", "This raffle still has an open dispute."],
+  ["Not eligible to dispute", "When the bond is zero, only the organizer, contract owner, council, or a listed winner can raise a dispute."],
+  ["Dispute window closed", "The dispute window has already closed."],
+  ["Dispute already open", "This raffle already has an open dispute."],
+  ["Cannot cancel", "This status cannot be cancelled. After draw, cancellation cannot be used to refund stake."],
+  ["VRF timeout not reached", "The randomness request has not exceeded the on-chain wait limit yet, so it cannot be cancelled."],
+  ["Paused", "The contract is paused; normal paths are disabled."],
+  ["Not a listed winner", "This address is not on the winner list."],
+  ["Insufficient stake", "Remaining stake is not enough to cover this amount."],
+  ["Zero stake token", "Stake token address is invalid."],
+  ["Invalid prize value", "Prize value must be greater than zero."],
+  ["Empty post id", "Please enter the campaign post ID."],
+  ["Draw time must be in future", "Draw time must be later than the current block time."],
+  ["User rejected", "You rejected this transaction in the wallet."],
+  ["insufficient funds", "This wallet does not have enough test ETH for gas."],
 ]
 
 export function explainError(error: unknown) {
@@ -40,7 +40,7 @@ export function explainError(error: unknown) {
     .split("\n")
     .map((item) => item.trim())
     .find((item) => item && !item.startsWith("Request Arguments") && !item.startsWith("Contract Call") && !item.startsWith("Docs:") && !item.startsWith("Version:"))
-  if (!line) return "交易没有完成。"
+  if (!line) return "The transaction did not complete."
   if (line.length > 220) return `${line.slice(0, 220)}…`
   return line
 }
