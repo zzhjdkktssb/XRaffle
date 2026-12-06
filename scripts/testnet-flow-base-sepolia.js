@@ -7,9 +7,11 @@ const path = require("path");
 const { ethers, network } = require("hardhat");
 const { MerkleTree } = require("merkletreejs");
 const keccak256 = require("keccak256");
+const { walletAddress } = require("./lib/walletAddress");
 
 const LOTTERY = "0xE7C14bBd5499eC670597E6D09Fc1028661ae73FB";
-const USER_WALLET = "<REDACTED>";
+// Personal wallet. Set USER_WALLET or pass --user-wallet 0x... See .env.example.
+const USER_WALLET = walletAddress({ envName: "USER_WALLET", flag: "--user-wallet" });
 const OFFICIAL_USDC = "0x036CbD53842c5426634e7929541eC2318f3dCF7e";
 
 // Testnet-only window settings. Production defaults are 24h / 7d / proofs off.

@@ -1,7 +1,12 @@
 const hre = require("hardhat");
+const { walletAddress } = require("./lib/walletAddress");
 
 const CONTRACT = "0xE7C14bBd5499eC670597E6D09Fc1028661ae73FB";
-const EXPECTED_ORGANIZER = "<REDACTED>";
+// Deployer / organizer: set DEPLOYER_ADDRESS or pass --deployer-address 0x... See .env.example.
+const EXPECTED_ORGANIZER = walletAddress({
+  envName: "DEPLOYER_ADDRESS",
+  flag: "--deployer-address",
+});
 const LOTTERY_ID = 0n;
 const STATUS = ["Created","Staked","SnapshotLocked","Drawing","Drawn","Completed","Disputed","Compensated","Cancelled"];
 

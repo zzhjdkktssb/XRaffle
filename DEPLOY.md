@@ -122,4 +122,4 @@ Local UI notes are in `frontend/README.md`. From the repo root run `npm run loca
 
 ## Testnet status and launch prep (2026-11-29)
 
-Base Sepolia contracts are deployed; the demo flow and current **non-production** windows are in `Base-Sepolia-deploy-report.md`. When the frontend points at testnet, do not copy the root `.env`. The backend defaults to mock X (`npm run backend:base-sepolia`); put a real Bearer into `backend/.env` later. Production defaults and owner actions are in `PRODUCTION-RUNBOOK.md`. Internal review (**not** a third-party audit) is in `internal-security-review.md` and `audit-prep-brief.md`.
+Base Sepolia contracts are deployed; the demo flow and current **non-production** windows are in `Base-Sepolia-deploy-report.md`. When the frontend points at testnet, do not copy the root `.env`. The backend defaults to mock X (`npm run backend:base-sepolia`); put a real Bearer into `backend/.env` later. Production defaults and owner actions are in `PRODUCTION-RUNBOOK.md`. This repository has not had an independent third-party audit.

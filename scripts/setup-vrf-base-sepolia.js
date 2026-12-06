@@ -98,14 +98,13 @@ async function main() {
   console.log("sub_consumers:", JSON.stringify(sub.consumers));
   console.log("deployer_balance_after_eth:", ethers.formatEther(after));
 
+  // Local record only. Gitignored. Do not commit. Copy subscriptionId into SUBSCRIPTION_ID.
+  // Owner address and balances stay on stdout; they are not written to the file.
   const out = {
     subscriptionId: subId.toString(),
     createTx: createTx.hash,
     fundTx: fundTx.hash,
     coordinator: coordinatorAddr,
-    owner: sub.owner,
-    nativeBalanceWei: sub.nativeBalance.toString(),
-    deployerBalanceAfterWei: after.toString(),
   };
   const outPath = path.join(__dirname, "..", "vrf-subscription-base-sepolia.json");
   fs.writeFileSync(outPath, JSON.stringify(out, null, 2) + "\n");

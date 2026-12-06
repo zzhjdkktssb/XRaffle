@@ -10,6 +10,8 @@ artifacts/
 dist/
 data/
 logs/
+# Local VRF subscription record (id and funding). Written by scripts/setup-vrf-base-sepolia.js.
+vrf-subscription-base-sepolia.json
 *.log
 coverage/
 typechain-types/
