@@ -1,3 +1,5 @@
+> **Historical.** This report is the 2026-11-29 deployment of the **deprecated** XLottery `0xE7C14bBd5499eC670597E6D09Fc1028661ae73FB`. It is not the current deployment. Current contracts are XLottery `0x46C04AfDCbae97645B56Cf71EC71aa7E8b20fAa1` and XLotteryLogic `0x5EDecD51462b075905E1438E345D51bbC64bab5F` (see the repository README). The demo below also used an older Merkle layout and shortened windows. Do not treat those settings as what the current code does.
+
 # Base Sepolia XLottery deploy report
 
 **Time**: 2026-11-29 (Asia/Shanghai, UTC+8)  
@@ -133,7 +135,7 @@ Source verification: Hardhat's built-in Sourcify plugin still hits shut-down API
 
 ## Testnet readiness addendum (2026-11-29, Asia/Shanghai)
 
-This section records demo configuration and the same-day on-chain walkthrough. **These settings are not production defaults, and the contract has not had an independent third-party audit.** Internal review: `internal-security-review.md`. Materials for an audit firm: `audit-prep-brief.md`. Launch parameters: `PRODUCTION-RUNBOOK.md`. Grok / this bot must not be described as a third-party auditor.
+This section records demo configuration and the same-day on-chain walkthrough. **These settings are not production defaults, and the contract has not had an independent third-party audit.** Internal review: `internal-security-review.md`. Materials for an audit firm: `audit-prep-brief.md`. Launch parameters: `../../PRODUCTION-RUNBOOK.md`. Grok / this bot must not be described as a third-party auditor.
 
 ### Tokens and permissions
 
@@ -179,4 +181,4 @@ Post ID: `demo-post-base-sepolia-no-x-api`. Eligible addresses: deployer plus tw
 - Flow reached **Drawn + winners set**. Not yet `markPrizesDistributed` / `refundStake`. Testnet dispute window runs until about **2026-11-29 06:54:00 CST (Asia/Shanghai)** (1 hour from VRF fulfillment).
 - Deployer balance about **0.099921152288010756 ETH** (nonce 19). User wallet was not used to sign.
 
-Full fields (no private keys) are also in `data/base-sepolia-demo-flow.json`.
+A local runtime copy was also written to `data/base-sepolia-demo-flow.json` (no private keys). That directory is gitignored, so the file is not in the repository.

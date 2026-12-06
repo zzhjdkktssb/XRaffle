@@ -63,7 +63,7 @@ Currently deployed on **Base Sepolia** (chain ID `84532`). Source is verified on
 - Testnet stake token is Mock USDC: `0xBc1787A69f14D8D6E75A5eeE16F3Fc98a8b6F448`  
   Symbol `mUSDC`, 6 decimals, name "Mock USDC (Base Sepolia demo)". Anyone can mint. It is not mainnet USDC and must not be treated as real money.
 
-An earlier contract `0xE7C14bBd5499eC670597E6D09Fc1028661ae73FB` is **deprecated**. The frontend default address, `frontend/.env.example`, and `backend/base-sepolia.env.example` in the repo still point at it. For the current deployment, override those addresses in local-only env files that you do not commit.
+An earlier contract `0xE7C14bBd5499eC670597E6D09Fc1028661ae73FB` is **deprecated**. Backend examples and scripts now use the current contract above. The frontend default in `frontend/config.ts` and `frontend/.env.example` still points at the deprecated contract. To point the page at the current deployment, override the address in a local-only env file that you do not commit.
 
 Default timings in the contract source: challenge period 24 hours (minimum 1 hour), dispute window 7 days (minimum 72 hours), claim period 7 days (minimum 1 day). If values were changed on-chain, on-chain reads win. See `DEPLOY.md` for finer deploy and VRF steps.
 
@@ -100,13 +100,13 @@ npm run backend
 
 Local `.env` needs `BACKEND_PRIVATE_KEY` and `LOTTERY_ADDRESS` (current contract), and you must set `X_CLIENT_MODE` explicitly. If unset, the backend will neither fall back to mock data nor call X. Use `X_CLIENT_MODE=mock` for local testing. Variable names are in `backend.env.example`; keep secrets on your machine only and do not commit them.
 
-`npm run backend:base-sepolia` reads `backend/.env`. The sample file still has the deprecated contract address—change it to the current one after copying. Keep `X_CLIENT_MODE=mock` until you have a real Bearer token.
+`npm run backend:base-sepolia` reads `backend/base-sepolia.env.example` and then `backend/.env`. The sample address is the current contract. Keep `X_CLIENT_MODE=mock` until you have a real Bearer token. To reuse the deploy key from the root `.env` on this testnet only, set `ALLOW_DEPLOYER_KEY_AS_BACKEND=YES`. Otherwise put `BACKEND_PRIVATE_KEY` in `backend/.env`. That reuse is refused when `NODE_ENV=production`.
 
 To walk through everything locally without X credentials or testnet ETH: from the root run `npm run local:frontend` (starts a local node and writes `frontend/.env.local`), then `npm run frontend:dev`. After staking you can run `npm run local:demo`.
 
 ## Project status and disclaimer
 
-- This is a testnet prototype for trial and review. It has not had a third-party security audit. `internal-security-review.md` is an internal note only.
+- This is a testnet prototype for trial and review. It has not had a third-party security audit. `docs/history/internal-security-review.md` is an old internal note about an earlier design. It is not a description of the current contracts and it is not an audit.
 - It is not deployed to mainnet and must not be treated as a production system or a real-money raffle.
 - X and xAI have not approved or endorsed this project.
 - Official X API (reading engagement, OAuth login, filtering by subscription type) is implemented and tested with mock responses. It has not been exercised against live `api.x.com` with real developer credentials.
@@ -119,8 +119,9 @@ To walk through everything locally without X credentials or testnet ETH: from th
 - `backend/`, `backend-index.js`: roster, wallet binding, and X API client.
 - `frontend/`: English UI (browse, create, stake, campaign detail).
 - `test/`: Hardhat tests covering contracts, backend, and mocked X API client behavior.
-- `scripts/`: deploy, local demo, and testnet helper scripts.
+- `scripts/`: deploy, local demo, and testnet helper scripts. Shared Base Sepolia addresses live in `scripts/lib/baseSepolia.js`.
 - Longer notes live in `DEPLOY.md` and `X-API-integration-notes.md`. Those docs are not audit reports.
+- Older deploy reports, the early design, and the internal review are in `docs/history/`. Screenshots stay in `docs/screenshots/`.
 
 ## About the author
 

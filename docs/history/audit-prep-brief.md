@@ -1,3 +1,5 @@
+> **Historical — pre-fix design.** This brief was written for the deprecated Base Sepolia contract `0xE7C14bBd5499eC670597E6D09Fc1028661ae73FB` and an earlier winner-selection design (the backend chose winners; proofs could be turned off). The current deployment is XLottery `0x46C04AfDCbae97645B56Cf71EC71aa7E8b20fAa1` with library `0x5EDecD51462b075905E1438E345D51bbC64bab5F`. Current behavior is the Solidity in `contracts/` and the tests in `test/`. This file is not an audit report.
+
 # XLottery formal audit prep brief
 
 For a future **independent third-party audit firm**. This brief and the in-repo `internal-security-review.md` are **not** audit reports and must not be described as a third-party audit by Grok or this bot.
@@ -16,7 +18,7 @@ XLottery is an on-chain raffle escrow contract: the organizer stakes 100% of pri
 - Merkle leaf format and `setWinnersWithProofs`
 - VRF request / callback / timeout cancel
 - Backend trust boundary: `backend/lotteryBackend.js`, `backend/bindings.js`, `backend/xClient.js` (blue-check filtering, binding signatures, off-chain winner selection)
-- Deploy and permission parameters: deployed testnet instance vs planned production defaults (see `PRODUCTION-RUNBOOK.md`)
+- Deploy and permission parameters: deployed testnet instance vs planned production defaults (see `../../PRODUCTION-RUNBOOK.md`)
 - Test suite as a behavior specification: `test/Audit.test.js`, `test/Security.test.js`, `test/Backend.test.js`, `test/XLottery.test.js`
 
 **Usually exclude or scope separately:**
@@ -42,7 +44,7 @@ XLottery is an on-chain raffle escrow contract: the organizer stakes 100% of pri
 
 The testnet demo also deployed Mock USDC `0xBc1787A69f14D8D6E75A5eeE16F3Fc98a8b6F448` (freely mintable). Official USDC `0x036CbD53842c5426634e7929541eC2318f3dCF7e` was not used for that demo.
 
-**Important:** That testnet instance was changed during the demo to a 30-second challenge period, 1-hour dispute window, and the deployer as authorized backend. That is not a production configuration. Auditors should also read the target defaults in `PRODUCTION-RUNBOOK.md` and `launch-defaults.example.json`.
+**Important:** That deprecated testnet instance was changed during the demo to a 30-second challenge period, 1-hour dispute window, and the deployer as authorized backend. That is not a production configuration, and it is not the current deployment. Auditors should also read the target defaults in `../../PRODUCTION-RUNBOOK.md` and `../../launch-defaults.example.json`.
 
 ## Known issues and trust assumptions (please review)
 
@@ -60,12 +62,12 @@ Details and internal ratings are in `internal-security-review.md`. Cover at leas
 ## Materials the audit firm will still need from us
 
 - A pinned commit / release tag of this repo, plus compile settings that match the deployed bytecode (Sourcify exact match already exists)
-- This brief, the internal review, `PRODUCTION-RUNBOOK.md`, `DEPLOY.md`, `Base-Sepolia-deploy-report.md`
+- This brief, the internal review, `../../PRODUCTION-RUNBOOK.md`, `../../DEPLOY.md`, `base-sepolia-deploy-report.md`
 - An explicit threat model: malicious organizer, malicious backend, owner key compromise, bystander disputes, VRF delay, stablecoin anomalies
 - Production permission design: multisig owner, council members, backend custody, who holds the X Bearer
 - Any proxy/upgrade plans: current implementation has **no** proxy; contract logic is not upgradeable — only owner-controlled parameters can change
 - Test instructions: `npx hardhat test`
-- To reproduce the testnet flow if needed: `data/base-sepolia-demo-flow.json` (no private keys) and demo lottery ID 0
+- The old demo's local record was `data/base-sepolia-demo-flow.json` (no private keys, lottery ID 0). That directory is gitignored, so the file is not in the repository. The on-chain record is in `base-sepolia-deploy-report.md`.
 
 ## Explicit remaining external dependencies (audit cannot substitute)
 

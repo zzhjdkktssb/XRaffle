@@ -1,3 +1,5 @@
+> **Historical.** Handoff from 2026-11-26, when the project was a skeleton. Winner selection here is described as the backend choosing winners and calling `setWinners`. The current contracts derive winning indexes on-chain from the VRF word. Use the repository README, not this file, for the current deployment.
+
 # X Raffle project — Grok Bot handoff
 
 **Handoff date**: 2026-11-26  
@@ -45,7 +47,7 @@ Build an X (Twitter) raffle system with feature parity close to Weibo’s raffle
 ### Deploy
 - `deploy.js` — Hardhat deploy script
 - `hardhat.config.js` — Sepolia / Base Sepolia / Polygon Amoy / Arbitrum Sepolia configured
-- `DEPLOY.md` — deploy notes
+- `../../DEPLOY.md` — deploy notes
 - `.env.example` — env template
 
 ### Backend
@@ -56,7 +58,7 @@ Build an X (Twitter) raffle system with feature parity close to Weibo’s raffle
 - `backend.env.example` — backend env template
 
 ### Design docs
-- `x-raffle-feature-list-and-architecture.md` — full design (v0.5), including risk analysis, convenience plans, and architecture
+- `feature-list-and-architecture.md` — full design (v0.5), including risk analysis, convenience plans, and architecture
 
 ---
 
@@ -86,7 +88,7 @@ or raiseDispute → compensateWinner
 
 ## 6. Key file paths (artifacts)
 
-- Design doc: `x-raffle-feature-list-and-architecture.md`
+- Design doc: `feature-list-and-architecture.md`
 - Main contract: `XLottery.sol`
 - Mock VRF: `MockVRFCoordinator.sol`
 - Backend: `backend-index.js`
