@@ -1,8 +1,9 @@
 /**
  * Apply production-like owner settings to a deployed XLottery.
  *
- * THIS SCRIPT IS NOT RUN BY DEFAULT. The current Base Sepolia contract still
- * uses shortened testnet windows and must not be described as production-ready.
+ * THIS SCRIPT IS NOT RUN BY DEFAULT. Fill launch-defaults.json before using it.
+ * The deprecated Base Sepolia contract used shortened demo windows. Do not
+ * assume the current deployment matches that demo; read the values on-chain.
  *
  * Required:
  *   APPLY_LAUNCH_DEFAULTS=YES

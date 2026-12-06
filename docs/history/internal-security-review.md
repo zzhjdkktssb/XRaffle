@@ -1,7 +1,9 @@
+> **Historical — pre-fix design.** This review describes the deprecated contract `0xE7C14bBd5499eC670597E6D09Fc1028661ae73FB` and an earlier Merkle and winner design (address-only leaves, a backend-chosen winner list, and a switch to turn proofs off). Those are not the rules in the current contracts. Current deployment: XLottery `0x46C04AfDCbae97645B56Cf71EC71aa7E8b20fAa1`, XLotteryLogic `0x5EDecD51462b075905E1438E345D51bbC64bab5F`. Read `contracts/` and `test/` for current behavior. This file is not a third-party audit.
+
 # XLottery internal security review
 
 **Nature: internal code and configuration review — not an independent third-party audit, and not an audit report.**  
-Do not present this file, Grok, or this bot's conclusions as "passed a third-party audit" or a "Grok audit." Before launch, hire an independent audit firm and provide `audit-prep-brief.md`.
+Do not present this file, Grok, or this bot's conclusions as "passed a third-party audit" or a "Grok audit." Before launch, hire an independent audit firm. The old prep note is `audit-prep-brief.md` in this folder.
 
 - Review date: 2026-11-29 (Asia/Shanghai, UTC+8)
 - Scope: current code in `/workspace/x-lottery` (`contracts/XLottery.sol`, backend, frontend config, tests) and the deployed Base Sepolia instance
@@ -35,7 +37,7 @@ Owner power is broad: challenge period, dispute params, council, backend authori
 | `nativePayment` | false; set true after deploy | true |
 | Stake token | Per-campaign via `createLottery` | Demo uses Mock USDC `0xBc1787A69f14D8D6E75A5eeE16F3Fc98a8b6F448` (**anyone can mint**) |
 
-Short windows, proofs enabled, and Mock USDC were chosen so the testnet flow could finish in one day. **Do not call this instance production-ready.** Steps to restore production defaults are in `PRODUCTION-RUNBOOK.md`.
+Short windows, proofs enabled, and Mock USDC were chosen so the testnet flow could finish in one day. **Do not call this instance production-ready.** Later production-default steps are in `../../PRODUCTION-RUNBOOK.md`. They were written for a future launch, not as a description of the current deployment.
 
 ## Findings
 
@@ -106,5 +108,5 @@ These come from the current test suite (`Audit.test.js`, `Security.test.js`, `Ba
 - No formal verification, fuzzing, economic modeling, or professional penetration testing
 - Chainlink VRF coordinator, official USDC, and RPC providers themselves were not assessed
 - Production backend hosting, key management, X API quotas, and compliance that are not yet written were not reviewed
-- Frontend account abstraction is still a stub (`src/aa/extensionPoint.js`)
+- Frontend account abstraction was described then as a stub (`src/aa/extensionPoint.js`). That file is not in the current tree.
 - The author of this file is not an independent auditor

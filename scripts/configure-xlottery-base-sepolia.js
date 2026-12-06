@@ -1,4 +1,5 @@
 const { ethers, network } = require("hardhat");
+const { ADDRESSES, VRF_V25, assertBaseSepolia, assertReceipt, isDeprecatedLottery } = require("./lib/baseSepolia");
 
 const COORDINATOR_ABI = [
   "function addConsumer(uint256 subId, address consumer) external",
@@ -6,15 +7,21 @@ const COORDINATOR_ABI = [
   "event SubscriptionConsumerAdded(uint256 indexed subId, address consumer)",
 ];
 
-const LOTTERY = "0xE7C14bBd5499eC670597E6D09Fc1028661ae73FB";
-const EXPECTED_COORDINATOR = "0x5C210eF41CD1a72de73bF76eC39637bB0d3d7BEE";
-const EXPECTED_KEYHASH = "0x9e1344a1247c8a1785d0a4681a27152bffdb43666ae5bf7d14d24a5efd44bf71";
+const LOTTERY = process.env.LOTTERY_ADDRESS || ADDRESSES.xLottery;
+const EXPECTED_COORDINATOR = VRF_V25.coordinator;
+const EXPECTED_KEYHASH = VRF_V25.keyHash;
 const SUB_ID = process.env.SUBSCRIPTION_ID;
 
 async function main() {
   const net = await ethers.provider.getNetwork();
-  if (net.chainId !== 84532n) {
-    throw new Error(`Expected Base Sepolia 84532, got ${net.chainId}`);
+  assertBaseSepolia(net.chainId);
+  if (!SUB_ID) {
+    throw new Error("Set SUBSCRIPTION_ID before configuring VRF. This script sends transactions.");
+  }
+  if (isDeprecatedLottery(LOTTERY)) {
+    throw new Error(
+      `Refusing deprecated XLottery ${ADDRESSES.deprecatedXLottery}. The default is ${ADDRESSES.xLottery}.`
+    );
   }
   const [deployer] = await ethers.getSigners();
   console.log("network:", network.name, "chainId:", net.chainId.toString());
@@ -59,9 +66,7 @@ async function main() {
   const addTx = await vrf.addConsumer(SUB_ID, LOTTERY);
   console.log("add_consumer_tx:", addTx.hash);
   const addReceipt = await addTx.wait(2);
-  if (addReceipt.status !== 1n && addReceipt.status !== 1) {
-    throw new Error(`addConsumer failed, status=${addReceipt.status} tx=${addTx.hash}`);
-  }
+  assertReceipt(addReceipt, "addConsumer");
   console.log("add_consumer_block:", addReceipt.blockNumber);
   console.log("add_consumer_gas_used:", addReceipt.gasUsed.toString());
 
@@ -82,9 +87,7 @@ async function main() {
     const setTx = await lottery.setNativePayment(true);
     console.log("set_native_payment_tx:", setTx.hash);
     const setReceipt = await setTx.wait(2);
-    if (setReceipt.status !== 1n && setReceipt.status !== 1) {
-      throw new Error(`setNativePayment failed, status=${setReceipt.status} tx=${setTx.hash}`);
-    }
+    assertReceipt(setReceipt, "setNativePayment");
     setNativeTxHash = setTx.hash;
     console.log("set_native_payment_block:", setReceipt.blockNumber);
     console.log("set_native_payment_gas_used:", setReceipt.gasUsed.toString());

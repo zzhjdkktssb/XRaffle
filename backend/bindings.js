@@ -1,6 +1,6 @@
 const fs = require("fs");
-const path = require("path");
 const { ethers } = require("ethers");
+const { readJsonFile, writeJsonAtomic } = require("./persist");
 const {
   XOAuth2PkceClient,
   assessPremiumStatus,
@@ -93,12 +93,28 @@ function parseBindMessage(message) {
     }
     fields[key] = value;
   }
+  let address;
+  try {
+    address = normalizeAddress(fields.address);
+  } catch {
+    throw new Error("Bind message address is invalid");
+  }
+  if (!/^\d+$/.test(fields.chainId)) {
+    throw new Error("Bind message chainId must be an integer");
+  }
+  if (!/^\d+$/.test(fields.expiresAt)) {
+    throw new Error("Bind message expiresAt must be a unix timestamp");
+  }
+  const expiresAt = Number(fields.expiresAt);
+  if (!Number.isSafeInteger(expiresAt)) {
+    throw new Error("Bind message expiresAt must be a unix timestamp");
+  }
   return {
     xUserId: fields.xUserId,
-    address: normalizeAddress(fields.address),
+    address,
     nonce: fields.nonce,
     chainId: fields.chainId,
-    expiresAt: Number(fields.expiresAt),
+    expiresAt,
   };
 }
 
@@ -112,6 +128,7 @@ function verifyBindSignature(message, signature, { expectedChainId, now } = {}) 
     throw new Error("Bind message chainId mismatch");
   }
   const clock = now !== undefined ? Number(now) : Math.floor(Date.now() / 1000);
+  if (!Number.isFinite(clock)) throw new Error("now is invalid");
   if (parsed.expiresAt < clock) {
     throw new Error("Bind message expired");
   }
@@ -167,8 +184,12 @@ class FileBindingStore extends MemoryBindingStore {
     if (!fs.existsSync(this.filePath)) {
       return;
     }
-    const raw = JSON.parse(fs.readFileSync(this.filePath, "utf8"));
-    for (const nonce of raw.usedNonces || []) {
+    const raw = readJsonFile(this.filePath, "binding store");
+    const usedNonces = raw.usedNonces || [];
+    if (!Array.isArray(usedNonces)) {
+      throw new Error("Binding store usedNonces must be a list");
+    }
+    for (const nonce of usedNonces) {
       this.usedNonces.add(nonce);
     }
     for (const record of Object.values(raw.bindings || {})) {
@@ -183,22 +204,11 @@ class FileBindingStore extends MemoryBindingStore {
   }
 
   _persist() {
-    const dir = path.dirname(this.filePath);
-    fs.mkdirSync(dir, { recursive: true });
     const bindings = {};
     for (const [xUserId, record] of this.byXUser.entries()) {
       bindings[xUserId] = record;
     }
-    const tmp = `${this.filePath}.tmp`;
-    fs.writeFileSync(
-      tmp,
-      JSON.stringify(
-        { bindings, usedNonces: [...this.usedNonces] },
-        null,
-        2
-      )
-    );
-    fs.renameSync(tmp, this.filePath);
+    writeJsonAtomic(this.filePath, { bindings, usedNonces: [...this.usedNonces] });
   }
 
   save(record) {
@@ -214,6 +224,10 @@ class OAuthSessionStore {
   }
 
   put(record) {
+    const now = Date.now();
+    for (const [state, existing] of this.sessions) {
+      if (now > existing.expiresAt) this.sessions.delete(state);
+    }
     this.sessions.set(record.state, record);
   }
 
@@ -241,6 +255,9 @@ class BindingService {
   }
 
   _issueNonce(nowSeconds) {
+    for (const [nonce, expiry] of this.pendingNonces) {
+      if (Number(expiry) < nowSeconds) this.pendingNonces.delete(nonce);
+    }
     const nonce = ethers.hexlify(ethers.randomBytes(16));
     const expiresAt = nowSeconds + this.nonceTtlSeconds;
     this.pendingNonces.set(nonce, expiresAt);
@@ -289,7 +306,7 @@ class BindingService {
       state,
     });
     const authenticatedUser = await this.oauthClient.getMe(tokenSet.access_token);
-    this.verifiedLogins.set(state, {
+    this._rememberLogin(state, {
       user: authenticatedUser,
       accessToken: tokenSet.access_token,
       expiresAt: Date.now() + 10 * 60 * 1000,
@@ -302,6 +319,14 @@ class BindingService {
    * result (or a test fixture of that response). Passing only a client-supplied
    * xUserId is rejected.
    */
+  _rememberLogin(state, value) {
+    const now = Date.now();
+    for (const [key, saved] of this.verifiedLogins) {
+      if (!saved || saved.expiresAt < now) this.verifiedLogins.delete(key);
+    }
+    this.verifiedLogins.set(state, value);
+  }
+
   _userFromTrustedInput({ sessionId, authenticatedUser }) {
     if (sessionId) {
       const saved = this.verifiedLogins.get(sessionId);
@@ -327,8 +352,14 @@ class BindingService {
       throw new Error("xUserId does not match the authenticated X user from GET /2/users/me");
     }
     const clock = now !== undefined ? Number(now) : Math.floor(Date.now() / 1000);
+    if (!Number.isFinite(clock)) throw new Error("now is invalid");
     const issued = this._issueNonce(clock);
-    const expiry = expiresAt !== undefined ? Number(expiresAt) : clock + this.ttlSeconds;
+    const maxExpiry = clock + this.ttlSeconds;
+    const expiry = expiresAt !== undefined ? Number(expiresAt) : maxExpiry;
+    if (!Number.isFinite(expiry)) throw new Error("expiresAt is invalid");
+    if (expiry > maxExpiry) {
+      throw new Error("expiresAt exceeds the binding message lifetime");
+    }
     const message = buildBindMessage({
       xUserId: me.id,
       address,
@@ -406,8 +437,7 @@ class BindingService {
     if (!accessToken) {
       throw new Error("User access token is required for GET /2/users/me");
     }
-    const authenticatedUser = await this.oauthClient.getMe(accessToken);
-    return this.bind({ message, signature, now, authenticatedUser });
+    return this.bind({ message, signature, now, accessToken });
   }
 
   getBindingForXUser(xUserId) {
