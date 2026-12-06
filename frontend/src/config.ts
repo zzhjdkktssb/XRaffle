@@ -1,6 +1,6 @@
 import { getAddress, type Address } from "viem"
 
-const DEFAULT_LOTTERY = "0xE7C14bBd5499eC670597E6D09Fc1028661ae73FB"
+const DEFAULT_LOTTERY = "0x46C04AfDCbae97645B56Cf71EC71aa7E8b20fAa1"
 const DEFAULT_TOKEN = "0xBc1787A69f14D8D6E75A5eeE16F3Fc98a8b6F448"
 
 function addressEnv(value: string | undefined, fallback: string): Address {
