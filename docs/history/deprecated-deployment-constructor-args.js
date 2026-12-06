@@ -4,6 +4,7 @@
 // These are not the constructor arguments of the current contract
 // 0x46C04AfDCbae97645B56Cf71EC71aa7E8b20fAa1. This file is a record only.
 // Do not put private keys in this file.
+// The subscription id is not stored here.
 module.exports = [
   "0x5C210eF41CD1a72de73bF76eC39637bB0d3d7BEE",
   "<REDACTED>",

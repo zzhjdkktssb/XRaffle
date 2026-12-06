@@ -1,6 +1,7 @@
 import type { ReactNode } from "react"
 import { Link, NavLink } from "react-router-dom"
 import { useAccount } from "wagmi"
+import symbolSvg from "../../../docs/brand/xraffle-symbol.svg?raw"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { WalletButton } from "@/components/WalletButton.tsx"
 import { appConfig, chainLabel } from "@/config.ts"
@@ -65,17 +66,12 @@ export function Layout({ children }: { children: ReactNode }) {
 }
 
 function Mark() {
-  return (
-    <svg viewBox="0 0 32 32" className="size-7 shrink-0 text-foreground" aria-hidden="true">
-      <mask id="xraffle-mark">
-        <rect width="32" height="32" fill="black" />
-        <rect x="7" y="8" width="18" height="16" rx="2.5" fill="white" />
-        <circle cx="7" cy="16" r="2.7" fill="black" />
-        <circle cx="25" cy="16" r="2.7" fill="black" />
-        <rect x="11" y="15.2" width="3.1" height="1.6" rx="0.4" fill="black" />
-        <rect x="17.9" y="15.2" width="3.1" height="1.6" rx="0.4" fill="black" />
-      </mask>
-      <rect width="32" height="32" fill="currentColor" mask="url(#xraffle-mark)" />
-    </svg>
-  )
+  const markup = symbolSvg
+    .replace(
+      'width="1024" height="1024"',
+      'width="28" height="28" class="size-7 shrink-0 text-foreground" aria-hidden="true"',
+    )
+    .replace('stroke="#111114"', 'stroke="currentColor"')
+    .replace('fill="#5B5BFF"', 'fill="#7A7CFF"')
+  return <span className="inline-flex shrink-0" dangerouslySetInnerHTML={{ __html: markup }} />
 }

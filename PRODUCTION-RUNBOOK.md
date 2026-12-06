@@ -17,7 +17,7 @@ This repository's old internal review is **not** an independent third-party audi
 | Official Base Sepolia USDC (not used for the old demo) | `0x036CbD53842c5426634e7929541eC2318f3dCF7e` | same |
 | Backend sample | `backend/base-sepolia.env.example` points at the current XLottery. Run `npm run backend:base-sepolia` with `X_CLIENT_MODE=mock`. | do not point new scripts here |
 
-The deprecated contract's owner during that demo was `<REDACTED>`. Its challenge period was shortened to 30 seconds and its dispute window to 1 hour. That record is in `docs/history/base-sepolia-deploy-report.md`. The column "Deprecated deployment after its demo" below describes **that** contract, not a measurement of the current one.
+The deprecated contract's owner during that demo is not stored in this repo. Set `DEPLOYER_ADDRESS` locally. Its challenge period was shortened to 30 seconds and its dispute window to 1 hour. That record is in `docs/history/base-sepolia-deploy-report.md`. The column "Deprecated deployment after its demo" below describes **that** contract, not a measurement of the current one.
 
 Scripts, backend examples, and the frontend default all point at the current XLottery.
 
@@ -81,7 +81,7 @@ From the owner account (block explorer or a connected Hardhat console) call:
 
 - Demo Mock USDC can be minted by anyone and must not be used in production.
 - Production should use the network's official USDC (or an audited stablecoin), call `setStakeTokenAllowed` first, and confirm it is not a fee-on-transfer token (the contract rejects under-delivery).
-- Official Base Sepolia USDC: `0x036CbD53842c5426634e7929541eC2318f3dCF7e`. This round the deployer balance was <REDACTED> and there was no mint authority, so it was not used for the demo.
+- Official Base Sepolia USDC: `0x036CbD53842c5426634e7929541eC2318f3dCF7e`. There was no mint authority, so it was not used for the demo.
 
 ## Items that must still be completed externally before launch
 

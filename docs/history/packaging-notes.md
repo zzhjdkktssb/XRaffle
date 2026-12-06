@@ -29,6 +29,6 @@ Contracts, backend, frontend, tests, scripts, docs, `.gitignore`, each `*.env.ex
 
 - No project `.env` was packaged.
 - `frontend/src/wallet/localAccounts.js` contains Hardhat local-demo public test keys (not deployer or user keys), for local demo only, gated by `VITE_ENABLE_LOCAL_ACCOUNTS`.
-- Addresses / tx hashes in these notes, `vrf-subscription-base-sepolia.json` in this folder, and the frontend example config are public Base Sepolia information. The subscription file belongs to the deprecated deployment.
+- Contract addresses and tx hashes in docs and frontend example config are public Base Sepolia information. `vrf-subscription-base-sepolia.json` is local generated output and is gitignored; do not package it. The subscription id, owner, and balances are not stored in this repo.
 - After importing this package, run another secret scan before initializing and pushing to a designated **Private** GitHub repo.
 - This package is “product source as currently implemented,” not “a complete product ready for production”: it still lacks real X Developer credentials and live API tests, a full frontend “Sign in with X” flow, an independent third-party audit, and a mainnet deploy. Do not write the README as if it were live or approved by X.

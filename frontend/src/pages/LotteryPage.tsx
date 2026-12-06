@@ -420,7 +420,7 @@ export function LotteryPage() {
             <CardTitle>Cancel and refund stake</CardTitle>
             <CardDescription>
               Unstaked raffles can be cancelled. Staked raffles with no snapshot and registration still open can be cancelled. After randomness timeout
-              {vrfTimeout !== undefined ? `（${formatDuration(vrfTimeout)}）` : ""}
+              {vrfTimeout !== undefined ? ` (${formatDuration(vrfTimeout)})` : ""}
                a pending draw can be cancelled. After a snapshot is submitted, the organizer cannot cancel unilaterally.
             </CardDescription>
           </CardHeader>
@@ -897,8 +897,8 @@ function ClaimCard({
       <CardHeader>
         <CardTitle>Winner claim</CardTitle>
         <CardDescription>
-          Each winner claims a fixed share of {formatToken(lottery.prizePerWinner, decimals, symbol)}。
-          {lottery.remainder > 0n ? ` Rank 1 also claims the remainder ${formatToken(lottery.remainder, decimals, symbol)}。` : ""}
+          Each winner claims a fixed share of {formatToken(lottery.prizePerWinner, decimals, symbol)}.
+          {lottery.remainder > 0n ? ` Rank 1 also claims the remainder ${formatToken(lottery.remainder, decimals, symbol)}.` : ""}
           The organizer cannot change amounts or claim for others.
         </CardDescription>
       </CardHeader>
@@ -975,7 +975,7 @@ function DisputeCard({
           <Alert>
             <AlertTitle>Dispute still open</AlertTitle>
             <AlertDescription>
-              Raised by {shortAddress(dispute.raiser)}, at {formatWhen(dispute.raisedAt)}。
+              Raised by {shortAddress(dispute.raiser)} at {formatWhen(dispute.raisedAt)}.
               {dispute.evidenceHash === ZERO_ROOT ? " No evidence hash." : ` Evidence hash ${dispute.evidenceHash.slice(0, 10)}…`}
             </AlertDescription>
           </Alert>
@@ -1101,7 +1101,7 @@ function CouncilCard({
           <div className="space-y-2">
             <Label htmlFor="council-target">Compensate target address</Label>
             <Input id="council-target" className="font-mono text-xs" value={target} onChange={(event) => setTarget(event.target.value.trim())} placeholder="0x..." />
-            <Label htmlFor="council-amount">Amount ({symbol}）</Label>
+            <Label htmlFor="council-amount">Amount ({symbol})</Label>
             <Input id="council-amount" className="font-mono tabular-nums" value={amount} onChange={(event) => setAmount(event.target.value)} placeholder="0" />
             <div className="flex flex-wrap gap-2">
               <Button

@@ -1,3 +1,10 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/brand/xraffle-lockup-dark.svg" />
+    <img src="docs/brand/xraffle-lockup.svg" alt="XRaffle" width="360" />
+  </picture>
+</p>
+
 # XRaffle (XLottery)
 
 XRaffle is a giveaway / raffle tool built for X (formerly Twitter), also called XLottery. The flow is similar to Weibo raffles: the organizer posts, eligible users participate, and the draw happens at the scheduled time.
@@ -104,7 +111,7 @@ To walk through everything locally without X credentials or testnet ETH: from th
 
 ## Project status and disclaimer
 
-- This is a testnet prototype for trial and review. It has not had a third-party security audit. `docs/history/internal-security-review.md` is an old internal note about an earlier design. It is not a description of the current contracts and it is not an audit.
+- This is a testnet prototype for trial and review. It has not had a third-party security audit. An old internal note about an earlier design is not in this repository. It was not a description of the current contracts and it was not an audit.
 - It is not deployed to mainnet and must not be treated as a production system or a real-money raffle.
 - X and xAI have not approved or endorsed this project.
 - Official X API (reading engagement, OAuth login, filtering by subscription type) is implemented and tested with mock responses. It has not been exercised against live `api.x.com` with real developer credentials.
@@ -119,7 +126,7 @@ To walk through everything locally without X credentials or testnet ETH: from th
 - `test/`: Hardhat tests covering contracts, backend, and mocked X API client behavior.
 - `scripts/`: deploy, local demo, and testnet helper scripts. Shared Base Sepolia addresses live in `scripts/lib/baseSepolia.js`.
 - Longer notes live in `DEPLOY.md` and `X-API-integration-notes.md`. Those docs are not audit reports.
-- Older deploy reports, the early design, and the internal review are in `docs/history/`. Screenshots stay in `docs/screenshots/`.
+- Older deploy reports and the early design are in `docs/history/`. Screenshots stay in `docs/screenshots/`. The internal review and the VRF subscription record are not in this repository.
 
 ## About the author
 

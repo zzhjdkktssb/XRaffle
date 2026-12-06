@@ -12,14 +12,13 @@ The current Base Sepolia deployment is:
 
 An earlier XLottery, `0xE7C14bBd5499eC670597E6D09Fc1028661ae73FB`, is deprecated.
 
+`internal-security-review.md`, `audit-prep-brief.md`, and `vrf-subscription-base-sepolia.json` are not in this repository. They recorded a personal wallet, the deployer address, the VRF subscription id, recorded balances, and an internal review of an older design.
+
 | File | What it is |
 | --- | --- |
 | `base-sepolia-deploy-prep-report.md` | 2026-11-27 notes from before VRF v2.5. No testnet deploy happened in that pass. |
-| `base-sepolia-deploy-report.md` | Record of the deprecated contract: its deploy transactions, shortened demo windows, and lottery 0. |
-| `vrf-subscription-base-sepolia.json` | The VRF subscription created for that deprecated deploy. |
-| `deprecated-deployment-constructor-args.js` | Constructor arguments for that deprecated deploy only. |
-| `internal-security-review.md` | Internal review of the pre-fix design. Not a third-party audit, and not a description of the current contracts. |
-| `audit-prep-brief.md` | Prep notes for a future audit firm, written against that same older design. |
+| `base-sepolia-deploy-report.md` | Record of the deprecated contract: its deploy transactions, shortened demo windows, and lottery 0. Personal wallets, the subscription id, and recorded balances are not in the file. |
+| `deprecated-deployment-constructor-args.js` | Constructor arguments for that deprecated deploy only. The subscription id is replaced with `<REDACTED>`. |
 | `feature-list-and-architecture.md` | Early product design (v0.5). Several ideas were not built as written. |
 | `grokbot-handoff.md` | Handoff from the skeleton stage. |
 | `packaging-notes.md` | Checklist from when the tree was packed up, before this GitHub repo. |
