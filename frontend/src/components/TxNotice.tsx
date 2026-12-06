@@ -16,7 +16,7 @@ export function TxNotice({
   const explorer = hash ? basescanTx(hash, appConfig.chainId) : null
   return (
     <Alert variant={error ? "destructive" : "default"}>
-      <AlertTitle>{error ? "没有完成" : pending ? "交易处理中" : "交易已提交"}</AlertTitle>
+      <AlertTitle>{error ? "Did not complete" : pending ? "Transaction pending" : "Transaction submitted"}</AlertTitle>
       <AlertDescription>
         {error ? explainError(error) : null}
         {hash ? (

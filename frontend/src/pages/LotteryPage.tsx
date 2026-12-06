@@ -30,10 +30,10 @@ import { parseAddressList, readRoster, writeRoster } from "@/lib/roster.ts"
 import { queryClient } from "@/wagmi.ts"
 
 const CHECKS: Array<{ key: keyof DemoChecks; label: string }> = [
-  { key: "repost", label: "转发了活动帖" },
-  { key: "like", label: "点赞了活动帖" },
-  { key: "reply", label: "回复了活动帖" },
-  { key: "follow", label: "关注了举办方" },
+  { key: "repost", label: "Reposted the campaign post" },
+  { key: "like", label: "Liked the campaign post" },
+  { key: "reply", label: "Replied to the campaign post" },
+  { key: "follow", label: "Followed the organizer" },
   { key: "premium", label: "X Premium" },
 ]
 
@@ -136,7 +136,7 @@ export function LotteryPage() {
 
   async function run(send: () => Promise<`0x${string}`>) {
     if (!client) {
-      setError(new Error("读节点还没准备好"))
+      setError(new Error("RPC client is not ready yet"))
       return
     }
     setError(undefined)
@@ -154,7 +154,7 @@ export function LotteryPage() {
   }
 
   if (lotteryId === null) {
-    return <Missing message="活动编号不是数字。" />
+    return <Missing message="Raffle id is not a number." />
   }
   if (lotteryRead.isPending || globals.isPending) {
     return <div className="h-48 animate-pulse rounded-xl bg-muted" />
@@ -162,22 +162,22 @@ export function LotteryPage() {
   if (lotteryRead.error) {
     return (
       <Alert variant="destructive">
-        <AlertTitle>读不到这场活动</AlertTitle>
+        <AlertTitle>Could not read this raffle</AlertTitle>
         <AlertDescription>
           {explainError(lotteryRead.error)}
           <Button className="mt-3" variant="outline" onClick={() => lotteryRead.refetch()}>
-            重试
+            Retry
           </Button>
         </AlertDescription>
       </Alert>
     )
   }
-  if (!exists || !lottery) return <Missing message={`第 ${idText} 场还不存在。`} />
+  if (!exists || !lottery) return <Missing message={`Raffle #${idText} does not exist yet.`} />
 
   const me = address ? getAddress(address) : undefined
   const organizer = me && getAddress(lottery.organizer) === me
   const sameToken = getAddress(lottery.stakeToken) === getAddress(appConfig.stakeToken)
-  const shownSymbol = sameToken ? symbol : symbol || "代币"
+  const shownSymbol = sameToken ? symbol : symbol || "token"
   const shownDecimals = sameToken ? decimals : decimals
   const lockAt = Number(lottery.snapshotTime + lottery.challengePeriod)
   const disputeUntil = lottery.winnersSetAt > 0n ? Number(lottery.winnersSetAt + lottery.disputeWindow) : 0
@@ -203,50 +203,50 @@ export function LotteryPage() {
     <div className="space-y-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="text-xs text-muted-foreground">第 {idText} 场</p>
+          <p className="text-xs text-muted-foreground">Raffle #{idText}</p>
           <h1 className="font-display text-3xl break-all">{lottery.xPostId}</h1>
           <div className="mt-2 flex flex-wrap items-center gap-2">
             <StatusBadge status={lottery.status} />
-            {lottery.status === 0 ? <span className="text-sm text-muted-foreground">尚未质押</span> : null}
-            {paused ? <span className="text-sm text-destructive">合约已暂停</span> : null}
+            {lottery.status === 0 ? <span className="text-sm text-muted-foreground">Not staked yet</span> : null}
+            {paused ? <span className="text-sm text-destructive">Contract paused</span> : null}
           </div>
         </div>
         <Button asChild variant="outline">
-          <Link to="/">返回列表</Link>
+          <Link to="/">Back to list</Link>
         </Button>
       </div>
 
       <Card>
         <CardHeader>
-          <CardTitle>链上状态</CardTitle>
-          <CardDescription>数字来自合约，不是 X 的接口。</CardDescription>
+          <CardTitle>On-chain state</CardTitle>
+          <CardDescription>Numbers come from the contract, not the X API.</CardDescription>
         </CardHeader>
         <CardContent className="grid gap-3 text-sm sm:grid-cols-2">
-          <Fact label="举办方" value={shortAddress(lottery.organizer)} />
-          <Fact label="宣称奖金" value={formatToken(lottery.prizeValue, shownDecimals, shownSymbol)} />
-          <Fact label="当前锁定" value={formatToken(lottery.stakeAmount, shownDecimals, shownSymbol)} />
-          <Fact label="中奖人数" value={String(lottery.winnerCount)} />
-          <Fact label="开奖时间" value={`${formatWhen(lottery.drawTime)} · ${remaining(Number(lottery.drawTime)).replace("已到时间", "已到点")}`} />
-          <Fact label="质押代币" value={shortAddress(lottery.stakeToken)} />
-          <Fact label="挑战期（创建时锁定）" value={formatDuration(lottery.challengePeriod)} />
-          <Fact label="争议窗口（创建时锁定）" value={formatDuration(lottery.disputeWindow)} />
-          <Fact label="领取期（创建时锁定）" value={formatDuration(lottery.claimPeriod)} />
-          <Fact label="参与人数" value={lottery.participantCount > 0n ? String(lottery.participantCount) : "还没有"} />
+          <Fact label="Organizer" value={shortAddress(lottery.organizer)} />
+          <Fact label="Stated prize" value={formatToken(lottery.prizeValue, shownDecimals, shownSymbol)} />
+          <Fact label="Currently locked" value={formatToken(lottery.stakeAmount, shownDecimals, shownSymbol)} />
+          <Fact label="Winner count" value={String(lottery.winnerCount)} />
+          <Fact label="Draw time" value={`${formatWhen(lottery.drawTime)} · ${remaining(Number(lottery.drawTime)).replace("Time reached", "Due")}`} />
+          <Fact label="Stake token" value={shortAddress(lottery.stakeToken)} />
+          <Fact label="Challenge period (set at creation)" value={formatDuration(lottery.challengePeriod)} />
+          <Fact label="Dispute window (set at creation)" value={formatDuration(lottery.disputeWindow)} />
+          <Fact label="Claim period (set at creation)" value={formatDuration(lottery.claimPeriod)} />
+          <Fact label="Participants" value={lottery.participantCount > 0n ? String(lottery.participantCount) : "None yet"} />
           <Fact
-            label="每人份额"
+            label="Share per winner"
             value={
               lottery.prizePerWinner > 0n
-                ? `${formatToken(lottery.prizePerWinner, shownDecimals, shownSymbol)}${lottery.remainder > 0n ? `，余数 ${formatToken(lottery.remainder, shownDecimals, shownSymbol)} 归第一名` : ""}`
-                : "中奖名单确定后计算"
+                ? `${formatToken(lottery.prizePerWinner, shownDecimals, shownSymbol)}${lottery.remainder > 0n ? `, remainder ${formatToken(lottery.remainder, shownDecimals, shownSymbol)} to rank 1` : ""}`
+                : "Computed after winners are set"
             }
           />
           <Fact
-            label="Merkle 根"
-            value={lottery.participantsRoot === ZERO_ROOT ? "还没有" : `${lottery.participantsRoot.slice(0, 10)}…`}
+            label="Merkle root"
+            value={lottery.participantsRoot === ZERO_ROOT ? "None yet" : `${lottery.participantsRoot.slice(0, 10)}…`}
           />
           <Fact
-            label="随机数"
-            value={randomWord && randomWord > 0n ? `${randomWord.toString(16).slice(0, 12)}…` : "还没有"}
+            label="Random word"
+            value={randomWord && randomWord > 0n ? `${randomWord.toString(16).slice(0, 12)}…` : "None yet"}
           />
         </CardContent>
       </Card>
@@ -254,17 +254,17 @@ export function LotteryPage() {
       {link ? (
         <p className="text-sm">
           <a className="underline" href={link} target="_blank" rel="noreferrer">
-            在 X 上查看这条帖子
+            View this post on X
           </a>
-          <span className="text-muted-foreground">。这只打开网页，不会代你点赞、关注或转发。</span>
+          <span className="text-muted-foreground">. This only opens the page; it will not like, follow, or repost for you.</span>
         </p>
       ) : (
-        <p className="text-sm text-muted-foreground">帖子 ID 不是纯数字，所以这里不生成 X 链接，也不会去查询它。</p>
+        <p className="text-sm text-muted-foreground">Post ID is not digits-only, so no X link is generated and it is not queried.</p>
       )}
       {explorer ? (
         <p className="text-sm">
           <a className="underline" href={explorer} target="_blank" rel="noreferrer">
-            在 Basescan 查看合约
+            View contract on Basescan
           </a>
         </p>
       ) : null}
@@ -274,14 +274,14 @@ export function LotteryPage() {
       {organizer && lottery.status === 0 ? (
         <Card>
           <CardHeader>
-            <CardTitle>批准并质押 100%</CardTitle>
+            <CardTitle>Approve and stake 100%</CardTitle>
             <CardDescription>
-              需要先批准合约划走 {formatToken(lottery.prizeValue, shownDecimals, shownSymbol)}，然后质押。参与者不支付这笔钱。
+              Approve the contract to pull {formatToken(lottery.prizeValue, shownDecimals, shownSymbol)}, then stake. Participants do not pay this.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-3 text-sm">
-            <p>余额：{balance !== undefined ? formatToken(balance, shownDecimals, shownSymbol) : "连接钱包后显示"}</p>
-            <p>已批准：{allowance !== undefined ? formatToken(allowance, shownDecimals, shownSymbol) : "—"}</p>
+            <p>Balance: {balance !== undefined ? formatToken(balance, shownDecimals, shownSymbol) : "Connect wallet to show"}</p>
+            <p>Allowance: {allowance !== undefined ? formatToken(allowance, shownDecimals, shownSymbol) : "—"}</p>
             <div className="flex flex-wrap gap-2">
               {showFaucet ? (
                 <Button
@@ -298,7 +298,7 @@ export function LotteryPage() {
                     )
                   }
                 >
-                  铸造测试币
+                  Mint test tokens
                 </Button>
               ) : null}
               <Button
@@ -324,11 +324,11 @@ export function LotteryPage() {
                   })
                 }
               >
-                {busy ? "处理中…" : "批准并锁入全部奖金"}
+                {busy ? "Working…" : "Approve and lock the full prize"}
               </Button>
             </div>
             <p className="text-xs text-muted-foreground">
-              「铸造测试币」只在测试网、且代币实现了 isMockToken() 时出现。主网和普通 ERC-20 不会显示这个按钮。
+              “Mint test tokens” appears only on testnets when the token implements isMockToken(). Mainnet and ordinary ERC-20s never show this button.
             </p>
           </CardContent>
         </Card>
@@ -346,13 +346,13 @@ export function LotteryPage() {
         canLock={lottery.status === 1 && rootSet && !lottery.rootChallenged && now >= lockAt}
         lockHint={
           lottery.rootChallenged
-            ? "有人挑战了这份快照，锁定会一直暂停，直到理事会处理。"
+            ? "Someone challenged this snapshot; locking stays paused until the council resolves it."
             : lottery.status === 1 && rootSet && now < lockAt
-              ? `挑战期未结束，${formatWhen(lockAt)} 之后才能锁定。`
+              ? `Challenge period not ended; lock after ${formatWhen(lockAt)}.`
               : undefined
         }
         canDraw={lottery.status === 2 && now >= Number(lottery.drawTime)}
-        drawHint={lottery.status === 2 && now < Number(lottery.drawTime) ? `开奖时间未到：${formatWhen(lottery.drawTime)}` : undefined}
+        drawHint={lottery.status === 2 && now < Number(lottery.drawTime) ? `Draw time not reached: ${formatWhen(lottery.drawTime)}` : undefined}
         onRun={run}
         write={writeContractAsync}
       />
@@ -360,22 +360,22 @@ export function LotteryPage() {
       {lottery.winners.length > 0 ? (
         <Card>
           <CardHeader>
-            <CardTitle>中奖地址</CardTitle>
-            <CardDescription>名次由链上随机数和参与人数决定。页面只展示合约里已经接受的地址。</CardDescription>
+            <CardTitle>Winner addresses</CardTitle>
+            <CardDescription>Ranks come from on-chain randomness and participant count. The page only shows addresses the contract already accepted.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-2 text-sm">
             {lottery.winners.map((winner) => (
               <p key={winner} className={`font-mono ${me && getAddress(winner) === me ? "font-semibold" : ""}`}>
                 {winner}
-                {me && getAddress(winner) === me ? " · 这是当前钱包" : ""}
+                {me && getAddress(winner) === me ? " · this is the connected wallet" : ""}
               </p>
             ))}
           </CardContent>
         </Card>
       ) : lottery.status === 4 ? (
         <Alert>
-          <AlertTitle>随机数已经回来，中奖地址还没写上</AlertTitle>
-          <AlertDescription>任何人都可以根据本机名单和链上随机数提交证明。名单必须和已提交的 Merkle 根一致，页面不会改名次。</AlertDescription>
+          <AlertTitle>Randomness is back; winners not written yet</AlertTitle>
+          <AlertDescription>Anyone can submit proofs from the local roster and on-chain randomness. The roster must match the submitted Merkle root; this page does not change ranks.</AlertDescription>
         </Alert>
       ) : null}
 
@@ -412,11 +412,11 @@ export function LotteryPage() {
       {showCancel ? (
         <Card>
           <CardHeader>
-            <CardTitle>取消并退回质押</CardTitle>
+            <CardTitle>Cancel and refund stake</CardTitle>
             <CardDescription>
-              未质押可以取消。已质押且还没有快照、报名未结束时可以取消。随机数超时
+              Unstaked raffles can be cancelled. Staked raffles with no snapshot and registration still open can be cancelled. After randomness timeout
               {vrfTimeout !== undefined ? `（${formatDuration(vrfTimeout)}）` : ""}
-              之后可以取消等待中的开奖。快照提交之后，举办方不能单方面取消。
+               a pending draw can be cancelled. After a snapshot is submitted, the organizer cannot cancel unilaterally.
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -434,17 +434,17 @@ export function LotteryPage() {
                 )
               }
             >
-              取消这场活动
+              Cancel this raffle
             </Button>
           </CardContent>
         </Card>
       ) : rootSet && (lottery.status === 1 || lottery.status === 2 || lottery.status === 3) ? (
         <Alert>
-          <AlertTitle>快照提交后不能单方面取消</AlertTitle>
+          <AlertTitle>Cannot cancel unilaterally after snapshot</AlertTitle>
           <AlertDescription>
             {lottery.status === 3
-              ? "随机数还没超时。超时后举办方或所有者可以取消；在那之前只有理事会提案可以取消。"
-              : "举办方和所有者都不能在快照锁定前后单方面取消。理事会可以提案取消。"}
+              ? "Randomness has not timed out yet. After timeout the organizer or owner can cancel; until then only a council proposal can cancel."
+              : "Neither the organizer nor the owner can cancel unilaterally around snapshot lock. The council can propose a cancel."}
           </AlertDescription>
         </Alert>
       ) : null}
@@ -452,10 +452,10 @@ export function LotteryPage() {
       {organizer && lottery.winners.length > 0 && (lottery.status === 4 || lottery.status === 5) ? (
         <Card>
           <CardHeader>
-            <CardTitle>退回未领取的质押</CardTitle>
+            <CardTitle>Refund unclaimed stake</CardTitle>
             <CardDescription>
-              中奖者自己领取固定份额。争议窗口到 {disputeUntil ? formatWhen(disputeUntil) : "—"}，领取期到{" "}
-              {claimUntil ? formatWhen(claimUntil) : "—"}。两个时间都过了，并且没有未结束的争议，举办方才能取回还没被领走的部分。
+              Winners claim fixed shares themselves. Dispute window until {disputeUntil ? formatWhen(disputeUntil) : "—"}, claim period until{" "}
+              {claimUntil ? formatWhen(claimUntil) : "—"}. Only after both times pass, with no open dispute, can the organizer reclaim unclaimed stake.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
@@ -473,7 +473,7 @@ export function LotteryPage() {
                 )
               }
             >
-              标记奖金发放流程已结束
+              Mark prize distribution complete
             </Button>
             <Button
               disabled={busy || now <= refundAfter || Boolean(dispute?.open) || lottery.stakeAmount === 0n}
@@ -488,7 +488,7 @@ export function LotteryPage() {
                 )
               }
             >
-              退回未领取质押
+              Refund unclaimed stake
             </Button>
           </CardContent>
         </Card>
@@ -519,12 +519,12 @@ function Missing({ message }: { message: string }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>没有这场活动</CardTitle>
+        <CardTitle>Raffle not found</CardTitle>
       </CardHeader>
       <CardContent className="space-y-3 text-sm">
         <p>{message}</p>
         <Button asChild variant="outline">
-          <Link to="/">回到列表</Link>
+          <Link to="/">Back to list</Link>
         </Button>
       </CardContent>
     </Card>
@@ -551,22 +551,22 @@ function XAccountPanel({ address }: { address?: Address }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>用 X 登录</CardTitle>
-        <CardDescription>入口关闭。不会调用 api.x.com 或 api.twitter.com，也不会显示成验证成功。</CardDescription>
+        <CardTitle>Sign in with X</CardTitle>
+        <CardDescription>Entry is closed. It does not call api.x.com or api.twitter.com, and will not show as verified.</CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
         <Button type="button" disabled>
-          用 X 登录
+          Sign in with X
         </Button>
         <p className="text-sm text-muted-foreground">
-          资格展示只保存在这台浏览器里，供本地演示。它不是绑定证明，也不能拿去生成正式快照。
+          Eligibility checks stay in this browser for local demo only. They are not a binding proof and cannot build an official snapshot.
         </p>
         <div className="space-y-2">
-          <Label htmlFor="handle">演示用的 X 用户名</Label>
+          <Label htmlFor="handle">Demo X handle</Label>
           <Input
             id="handle"
             value={profile.handle}
-            placeholder="不填写也可以"
+            placeholder="Optional"
             disabled={!address}
             onChange={(event) => update({ ...profile, handle: event.target.value })}
           />
@@ -588,13 +588,13 @@ function XAccountPanel({ address }: { address?: Address }) {
                 />
                 <span>
                   {item.label}
-                  <span className="text-muted-foreground"> · 未核验</span>
+                  <span className="text-muted-foreground"> · unverified</span>
                 </span>
               </label>
             </li>
           ))}
         </ul>
-        {!address ? <p className="text-sm text-muted-foreground">连接钱包后，这些演示勾选会记在本机。</p> : null}
+        {!address ? <p className="text-sm text-muted-foreground">After you connect a wallet, these demo checks are stored locally.</p> : null}
       </CardContent>
     </Card>
   )
@@ -604,13 +604,13 @@ function XAccountPanel({ address }: { address?: Address }) {
 type Send = ReturnType<typeof useWriteContract>["writeContractAsync"]
 
 const PROPOSAL_LABELS = [
-  "补偿中奖者",
-  "驳回争议",
-  "罚没到金库",
-  "退回剩余质押",
-  "取消活动",
-  "接受快照挑战",
-  "驳回快照挑战",
+  "Compensate winner",
+  "Dismiss dispute",
+  "Slash to treasury",
+  "Refund remaining stake",
+  "Cancel raffle",
+  "Accept snapshot challenge",
+  "Reject snapshot challenge",
 ]
 
 function RosterCard({
@@ -661,7 +661,7 @@ function RosterCard({
       setText(next.join("\n"))
       setFormError(undefined)
     } catch (caught) {
-      setFormError(caught instanceof Error ? caught.message : "名单没有保存")
+      setFormError(caught instanceof Error ? caught.message : "Roster was not saved")
     }
   }
 
@@ -689,14 +689,14 @@ function RosterCard({
   return (
     <Card>
       <CardHeader>
-        <CardTitle>快照、开奖和中奖证明</CardTitle>
+        <CardTitle>Snapshot, draw, and winner proofs</CardTitle>
         <CardDescription>
-          名单只存在这台浏览器，叶子是 (序号, 地址) 的双重哈希。提交快照根必须由已授权后端签名。当前钱包
-          {isBackend ? "是" : "不是"}已授权后端。中奖名次由随机数决定，任何人都可以提交对应证明。
+          The roster lives only in this browser; leaves are double-hashes of (index, address). Submitting the snapshot root must be signed by an authorized backend. The current wallet{" "}
+          {isBackend ? "is" : "is not"} an authorized backend. Winner ranks come from the random word; anyone can submit matching proofs.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
-        <Label htmlFor="roster">本机演示名单，一行一个地址</Label>
+        <Label htmlFor="roster">Local demo roster, one address per line</Label>
         <Textarea id="roster" rows={5} value={text} onChange={(event) => setText(event.target.value)} placeholder="0x..." />
         <div className="flex flex-wrap gap-2">
           <Button
@@ -710,19 +710,19 @@ function RosterCard({
               writeRoster(appConfig.chainId, lotteryId.toString(), unique)
             }}
           >
-            把当前地址加入名单
+            Add current address to roster
           </Button>
           <Button type="button" variant="outline" onClick={save}>
-            保存到这台浏览器
+            Save in this browser
           </Button>
         </div>
         {formError ? <p className="text-sm text-destructive">{formError}</p> : null}
         <p className="text-xs text-muted-foreground break-all">
-          本机算出的根：{tree ? tree.root : "名单为空或地址有误"}
-          {lottery.participantCount > 0n ? ` · 链上人数 ${lottery.participantCount.toString()}` : ""}
+          Local root: {tree ? tree.root : "empty roster or invalid address"}
+          {lottery.participantCount > 0n ? ` · on-chain count ${lottery.participantCount.toString()}` : ""}
         </p>
         {lottery.status === 1 && !registrationClosed ? (
-          <p className="text-sm text-muted-foreground">报名还没结束，{formatWhen(lottery.drawTime)} 之后才能提交快照。</p>
+          <p className="text-sm text-muted-foreground">Registration is still open until {formatWhen(lottery.drawTime)} before a snapshot can be submitted.</p>
         ) : null}
         {lottery.status === 1 && registrationClosed ? (
           <Button
@@ -745,12 +745,12 @@ function RosterCard({
               )
             }}
           >
-            提交参与者快照根
+            Submit participants snapshot root
           </Button>
         ) : null}
         {challengeOpen && me && getAddress(lottery.organizer) !== me ? (
           <div className="space-y-2 border-t pt-3">
-            <Label htmlFor="challenge">挑战快照的原因哈希</Label>
+            <Label htmlFor="challenge">Challenge reason hash</Label>
             <Input id="challenge" value={reason} onChange={(event) => setReason(event.target.value.trim())} />
             <Button
               variant="outline"
@@ -766,7 +766,7 @@ function RosterCard({
                 )
               }
             >
-              质押保证金并挑战这份快照
+              Post bond and challenge this snapshot
             </Button>
           </div>
         ) : null}
@@ -785,7 +785,7 @@ function RosterCard({
               )
             }
           >
-            锁定快照
+            Lock snapshot
           </Button>
         ) : null}
         {drawHint ? <p className="text-sm text-muted-foreground">{drawHint}</p> : null}
@@ -803,15 +803,15 @@ function RosterCard({
               )
             }
           >
-            请求 Chainlink 随机数
+            Request Chainlink randomness
           </Button>
         ) : null}
-        {lottery.status === 3 ? <p className="text-sm text-muted-foreground">随机数请求已发出。回写之前不能提交中奖证明。</p> : null}
+        {lottery.status === 3 ? <p className="text-sm text-muted-foreground">Randomness requested. Winner proofs cannot be submitted until it is fulfilled.</p> : null}
         {lottery.status === 4 && lottery.winners.length === 0 ? (
           <div className="space-y-2">
             {derived ? (
               <>
-                <p className="text-sm">链上算出的中奖地址，顺序不能改：</p>
+                <p className="text-sm">On-chain derived winners (order is fixed):</p>
                 {derived.map((account, index) => (
                   <p key={account} className="font-mono text-xs break-all">
                     {index + 1}. {account}
@@ -835,12 +835,12 @@ function RosterCard({
                     )
                   }}
                 >
-                  提交 VRF 中奖证明
+                  Submit VRF winner proofs
                 </Button>
-                {!rootMatches ? <p className="text-sm text-destructive">本机名单的根和链上根不一致，不能提交。</p> : null}
+                {!rootMatches ? <p className="text-sm text-destructive">Local roster root does not match the on-chain root; cannot submit.</p> : null}
               </>
             ) : (
-              <p className="text-sm text-muted-foreground">把和链上快照相同的地址贴进名单后，这里会算出中奖地址。不能手动勾选。</p>
+              <p className="text-sm text-muted-foreground">Paste the same addresses as the on-chain snapshot; winners are derived here. Manual selection is not allowed.</p>
             )}
           </div>
         ) : null}
@@ -890,17 +890,17 @@ function ClaimCard({
   return (
     <Card>
       <CardHeader>
-        <CardTitle>中奖者领取</CardTitle>
+        <CardTitle>Winner claim</CardTitle>
         <CardDescription>
-          每人领取固定份额 {formatToken(lottery.prizePerWinner, decimals, symbol)}。
-          {lottery.remainder > 0n ? ` 第一名额外领取余数 ${formatToken(lottery.remainder, decimals, symbol)}。` : ""}
-          举办方不能改金额，也不能代领。
+          Each winner claims a fixed share of {formatToken(lottery.prizePerWinner, decimals, symbol)}。
+          {lottery.remainder > 0n ? ` Rank 1 also claims the remainder ${formatToken(lottery.remainder, decimals, symbol)}。` : ""}
+          The organizer cannot change amounts or claim for others.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-2 text-sm">
-        <p>当前钱包可领：{me ? formatToken(amount, decimals, symbol) : "先连接钱包"}</p>
-        <p>领取状态：{already ? "已经领取" : amount > 0n ? "还没领取" : "当前钱包不在中奖名单里"}</p>
-        {disputeOpen ? <p className="text-destructive">争议还开着，领取会失败。</p> : null}
+        <p>Claimable for this wallet: {me ? formatToken(amount, decimals, symbol) : "Connect a wallet first"}</p>
+        <p>Claim status: {already ? "Already claimed" : amount > 0n ? "Not claimed yet" : "This wallet is not on the winner list"}</p>
+        {disputeOpen ? <p className="text-destructive">A dispute is still open; claims will fail.</p> : null}
         <Button
           disabled={busy || !me || already || amount === 0n || disputeOpen}
           onClick={() =>
@@ -914,7 +914,7 @@ function ClaimCard({
             )
           }
         >
-          领取我的份额
+          Claim my share
         </Button>
       </CardContent>
     </Card>
@@ -959,32 +959,32 @@ function DisputeCard({
   return (
     <Card>
       <CardHeader>
-        <CardTitle>争议</CardTitle>
+        <CardTitle>Dispute</CardTitle>
         <CardDescription>
-          提出争议需要锁定 {formatToken(bond, decimals, symbol)}。每个地址只能提出一次，举办方不能给自己提出争议。窗口从中奖名单确定时开始，到{" "}
-          {winnersSetAt > 0n ? formatWhen(winnersSetAt + disputeWindow) : "名单确定后"}。
+          Raising a dispute locks {formatToken(bond, decimals, symbol)}. Each address may raise once; the organizer cannot dispute their own raffle. The window starts when winners are set and runs until{" "}
+          {winnersSetAt > 0n ? formatWhen(winnersSetAt + disputeWindow) : "after winners are set"}.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-3 text-sm">
         {dispute?.open ? (
           <Alert>
-            <AlertTitle>争议还开着</AlertTitle>
+            <AlertTitle>Dispute still open</AlertTitle>
             <AlertDescription>
-              提出人 {shortAddress(dispute.raiser)}，时间 {formatWhen(dispute.raisedAt)}。
-              {dispute.evidenceHash === ZERO_ROOT ? " 没有证据哈希。" : ` 证据哈希 ${dispute.evidenceHash.slice(0, 10)}…`}
+              Raised by {shortAddress(dispute.raiser)}, at {formatWhen(dispute.raisedAt)}。
+              {dispute.evidenceHash === ZERO_ROOT ? " No evidence hash." : ` Evidence hash ${dispute.evidenceHash.slice(0, 10)}…`}
             </AlertDescription>
           </Alert>
         ) : (
-          <p className="text-muted-foreground">链上没有未结束的争议。</p>
+          <p className="text-muted-foreground">No open dispute on chain.</p>
         )}
         {canRaise ? (
           <div className="space-y-2">
-            <Label htmlFor="evidence">证据哈希（可选，64 位十六进制）</Label>
+            <Label htmlFor="evidence">Evidence hash (optional, 64 hex chars)</Label>
             <Input
               id="evidence"
               value={evidence}
               onChange={(event) => setEvidence(event.target.value.trim())}
-              placeholder="0x 加 64 位，留空则写成全 0"
+              placeholder="0x plus 64 hex chars; leave empty for all zeros"
             />
             <Button
               disabled={busy || !listed}
@@ -1001,17 +1001,17 @@ function DisputeCard({
                 )
               }}
             >
-              提出争议
+              Raise dispute
             </Button>
-            {!listed ? <p className="text-muted-foreground">当前钱包不在中奖名单里。其他参与者要用带证明的接口提出。</p> : null}
+            {!listed ? <p className="text-muted-foreground">This wallet is not on the winner list. Other participants must use the proof-based path.</p> : null}
           </div>
         ) : (
           <p className="text-muted-foreground">
             {organizer
-              ? "举办方不能给自己这场活动提出争议。"
+              ? "The organizer cannot raise a dispute on their own raffle."
               : lottery.status === 4 || lottery.status === 5
-                ? "现在不在可争议的时间里，或争议已经提出。"
-                : "中奖名单确定之后才能提出争议。"}
+                ? "Outside the dispute window, or a dispute was already raised."
+                : "Disputes can only be raised after winners are set."}
           </p>
         )}
       </CardContent>
@@ -1083,19 +1083,19 @@ function CouncilCard({
   return (
     <Card>
       <CardHeader>
-        <CardTitle>理事会提案</CardTitle>
+        <CardTitle>Council proposals</CardTitle>
         <CardDescription>
-          当前钱包{isCouncil ? "是" : "不是"}理事会成员。阈值 {councilThreshold?.toString() ?? "—"}，本场时间锁{" "}
-          {resolutionDelay !== undefined ? formatDuration(resolutionDelay) : "—"}。
-          {treasury ? ` 金库 ${shortAddress(treasury)}。` : ""}
+          Current wallet {isCouncil ? "is" : "is not"} a council member. Threshold {councilThreshold?.toString() ?? "—"}, resolution delay{" "}
+          {resolutionDelay !== undefined ? formatDuration(resolutionDelay) : "—"}.
+          {treasury ? ` Treasury ${shortAddress(treasury)}.` : ""}
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-3 text-sm">
         {isCouncil ? (
           <div className="space-y-2">
-            <Label htmlFor="council-target">补偿对象地址</Label>
+            <Label htmlFor="council-target">Compensate target address</Label>
             <Input id="council-target" value={target} onChange={(event) => setTarget(event.target.value.trim())} placeholder="0x..." />
-            <Label htmlFor="council-amount">金额（{symbol}）</Label>
+            <Label htmlFor="council-amount">Amount ({symbol}）</Label>
             <Input id="council-amount" value={amount} onChange={(event) => setAmount(event.target.value)} placeholder="0" />
             <div className="flex flex-wrap gap-2">
               <Button
@@ -1103,20 +1103,20 @@ function CouncilCard({
                 disabled={busy || !isAddressLike(target) || !parsedAmount()}
                 onClick={() => propose(0, getAddress(target), parsedAmount() ?? 0n)}
               >
-                提议补偿
+                Propose compensate
               </Button>
               <Button
                 variant="outline"
                 disabled={busy || !parsedAmount()}
                 onClick={() => propose(2, treasury && treasury !== zeroAddress ? treasury : zeroAddress, parsedAmount() ?? 0n)}
               >
-                提议罚没到金库
+                Propose slash to treasury
               </Button>
               <Button variant="outline" disabled={busy} onClick={() => propose(1, zeroAddress, 0n)}>
-                提议驳回争议
+                Propose dismiss dispute
               </Button>
               <Button variant="outline" disabled={busy} onClick={() => propose(3, zeroAddress, 0n)}>
-                提议退回剩余质押
+                Propose refund remaining stake
               </Button>
               <Button
                 variant="outline"
@@ -1132,7 +1132,7 @@ function CouncilCard({
                   )
                 }
               >
-                提议取消
+                Propose cancel
               </Button>
               {councilThreshold === 1n ? (
                 <Button
@@ -1149,34 +1149,34 @@ function CouncilCard({
                     )
                   }
                 >
-                  单人理事会直接补偿
+                  Direct compensate (single-member council)
                 </Button>
               ) : null}
             </div>
             <p className="text-xs text-muted-foreground">
-              这场活动状态是 {lottery.status}。补偿和罚没只在争议中有效。时间锁到期前，执行按钮会失败。
+              This raffle status is {lottery.status}. Compensate and slash only work while in dispute. Execute will fail before the timelock ends.
             </p>
           </div>
         ) : (
-          <p className="text-muted-foreground">连接理事会钱包后可以确认、执行、补偿或罚没。</p>
+          <p className="text-muted-foreground">Connect a council wallet to confirm, execute, compensate, or slash.</p>
         )}
         <div className="space-y-2 border-t pt-3">
-          {ids.length === 0 ? <p className="text-muted-foreground">还没有提案。</p> : null}
+          {ids.length === 0 ? <p className="text-muted-foreground">No proposals yet.</p> : null}
           {ids.map((id, index) => {
             const row = reads.data?.[index]
             if (!row || row.status !== "success") return null
             const proposal = row.result as readonly [bigint, number, Address, bigint, bigint, bigint, boolean]
             const [proposalLotteryId, action, proposalTarget, proposalAmount, confirmations, eta, executed] = proposal
-            const etaText = eta > 0n ? formatWhen(eta) : "还没达到阈值"
+            const etaText = eta > 0n ? formatWhen(eta) : "Threshold not met yet"
             return (
               <div key={id} className="rounded-md border p-3">
                 <p>
-                  提案 {id} · {PROPOSAL_LABELS[action] ?? `动作 ${action}`} · 确认 {confirmations.toString()}
-                  {executed ? " · 已执行" : ""}
+                  Proposal {id} · {PROPOSAL_LABELS[action] ?? `action ${action}`} · confirmations {confirmations.toString()}
+                  {executed ? " · executed" : ""}
                 </p>
                 <p className="text-xs text-muted-foreground">
-                  活动 {proposalLotteryId.toString()} · 对象 {shortAddress(proposalTarget)} · 金额{" "}
-                  {formatToken(proposalAmount, decimals, symbol)} · 可执行时间 {etaText}
+                  Raffle {proposalLotteryId.toString()} · target {shortAddress(proposalTarget)} · amount{" "}
+                  {formatToken(proposalAmount, decimals, symbol)} · executable at {etaText}
                 </p>
                 <div className="mt-2 flex flex-wrap gap-2">
                   <Button
@@ -1194,7 +1194,7 @@ function CouncilCard({
                       )
                     }
                   >
-                    确认
+                    Confirm
                   </Button>
                   <Button
                     size="sm"
@@ -1211,7 +1211,7 @@ function CouncilCard({
                       )
                     }
                   >
-                    到点执行
+                    Execute when ready
                   </Button>
                 </div>
               </div>

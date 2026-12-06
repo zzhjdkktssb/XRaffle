@@ -1,88 +1,88 @@
-# XLottery 上线运行手册（生产默认值）
+# XLottery production runbook (production defaults)
 
-本手册说明**以后**要把测试网合约（或未来的主网合约）从「演示配置」恢复/设置为生产默认值时，owner 需要做的事。
+This runbook describes what the owner must do **later** to restore/set production defaults on a testnet contract (or a future mainnet contract) that was left in a "demo configuration."
 
-**当前 Base Sepolia 部署不是生产配置，不能按此状态上线。** 演示里已将挑战期改为 30 秒、争议窗口改为 1 小时，并把部署者设为授权后端。这些只为同一天走通流程。
+**The current Base Sepolia deployment is not a production configuration and must not go live in this state.** For the demo, the challenge period was shortened to 30 seconds, the dispute window to 1 hour, and the deployer was set as the authorized backend. Those changes exist only so the flow can be walked through in a single day.
 
-本仓库的内部代码审阅**不是**独立第三方审计，也不能替代专业审计公司出具的报告。主网密钥与正式上线不在本次范围内。
+This repository's internal code review is **not** an independent third-party audit and does not replace a report from a professional audit firm. Mainnet keys and a formal launch are out of scope for this pass.
 
-## 已部署测试网（仅供对照）
+## Deployed testnet (reference only)
 
-| 项目 | 值 |
-|------|-----|
-| 网络 | Base Sepolia，chain ID 84532 |
+| Item | Value |
+|------|-------|
+| Network | Base Sepolia, chain ID 84532 |
 | XLottery | `0xE7C14bBd5499eC670597E6D09Fc1028661ae73FB` |
-| 当前 owner / 演示后端 | `<REDACTED>` |
-| 演示质押代币（可任意 mint 的 Mock USDC） | `0xBc1787A69f14D8D6E75A5eeE16F3Fc98a8b6F448` |
-| 官方 Base Sepolia USDC（本轮未用于演示，部署者余额为 0） | `0x036CbD53842c5426634e7929541eC2318f3dCF7e` |
-| 前端 | `frontend/.env.local`（无私钥） |
-| 后端示例 | `backend/base-sepolia.env.example`；运行 `npm run backend:base-sepolia`（默认 `X_CLIENT_MODE=mock`） |
+| Current owner / demo backend | `<REDACTED>` |
+| Demo stake token (anyone-can-mint Mock USDC) | `0xBc1787A69f14D8D6E75A5eeE16F3Fc98a8b6F448` |
+| Official Base Sepolia USDC (not used in this demo; deployer balance 0) | `0x036CbD53842c5426634e7929541eC2318f3dCF7e` |
+| Frontend | `frontend/.env.local` (no private keys) |
+| Backend sample | `backend/base-sepolia.env.example`; run `npm run backend:base-sepolia` (default `X_CLIENT_MODE=mock`) |
 
-## 建议的生产默认值
+## Recommended production defaults
 
-在填写真实地址与债券数额之前，不要执行脚本。
+Do not run the script until real addresses and bond amounts are filled in.
 
-| 参数 | 构造函数 / 部署时默认 | 当前测试网（演示后） | 建议生产值 |
-|------|------------------------|----------------------|------------|
-| `challengePeriod` | 24 hours | 30 seconds | **24 hours**（或更长） |
-| `disputeWindow` | 7 days | 1 hour | **7 days**（或更长） |
-| `disputeBondAmount` | 1（最小单位） | 0（旧部署） | 非零，示例为 `1000000` 个最小单位；每场创建时快照，之后改全局值不影响进行中的活动 |
-| `claimPeriod` | 7 days | 旧部署没有此字段 | **7 days**。未领取质押要等争议窗口和领取期都结束 |
-| `resolutionDelay` | 0 | 0 | 建议至少 **24 hours** 时间锁 |
-| 中奖证明 | 始终必须 | 旧部署可关闭 | **没有关闭开关**。证明必须对上 VRF 算出的下标 |
-| `callbackGasLimit` | 200000 | 旧部署未设上下限 | 100000 到 2500000 |
-| `vrfFulfillmentTimeout` | 7 days | 7 days | 1 hour 到 30 days，建议 7 days |
-| `nativePayment` | false | 旧部署后来设为 true | 按订阅资金选择 |
-| `authorizedBackends` | 空 | 部署者 | 与 owner、guardian、treasury 都不相同的后端地址 |
-| `guardian` / `treasury` | 未单独设置 | 部署者 | 彼此不同，也不同于 owner 和后端 |
-| `council` / `councilThreshold` | 部署者 1-of-1 | 部署者 1-of-1 | 至少 2-of-3。脚本会拒绝更低的配置 |
-| `allowedStakeTokens` | 白名单默认开启 | 旧部署没有白名单 | 只允许要使用的稳定币 |
+| Parameter | Constructor / deploy-time default | Current testnet (after demo) | Recommended production value |
+|-----------|-----------------------------------|------------------------------|------------------------------|
+| `challengePeriod` | 24 hours | 30 seconds | **24 hours** (or longer) |
+| `disputeWindow` | 7 days | 1 hour | **7 days** (or longer) |
+| `disputeBondAmount` | 1 (smallest unit) | 0 (old deploy) | Non-zero; example `1000000` smallest units; snapshotted per campaign at creation, later global changes do not affect in-flight campaigns |
+| `claimPeriod` | 7 days | Field absent on old deploy | **7 days**. Unclaimed stake waits until both dispute window and claim period end |
+| `resolutionDelay` | 0 | 0 | Suggest at least a **24 hours** timelock |
+| Winner proofs | Always required | Could be disabled on old deploy | **No off switch**. Proofs must match VRF-derived indices |
+| `callbackGasLimit` | 200000 | No bounds on old deploy | 100000 to 2500000 |
+| `vrfFulfillmentTimeout` | 7 days | 7 days | 1 hour to 30 days; suggest 7 days |
+| `nativePayment` | false | Later set to true on old deploy | Choose based on subscription funding |
+| `authorizedBackends` | empty | deployer | A backend address distinct from owner, guardian, and treasury |
+| `guardian` / `treasury` | Not set separately | deployer | Distinct from each other and from owner and backend |
+| `council` / `councilThreshold` | deployer 1-of-1 | deployer 1-of-1 | At least 2-of-3. The script rejects lower configs |
+| `allowedStakeTokens` | Allowlist on by default | Old deploy had no allowlist | Allow only the stablecoins you intend to use |
 
-创建一场活动时，挑战期、争议窗口、争议保证金、领取期和时间锁会写进这场活动，之后再改全局参数不会追溯。快照提交之后，举办方和 owner 都不能单方面取消；随机数超时，或理事会决议，才可以取消。中奖者调用 `claim`。owner 应迁到多签。代码不能代替多签部署。
+When a campaign is created, challenge period, dispute window, dispute bond, claim period, and timelock are written into that campaign; later global parameter changes do not apply retroactively. After a snapshot is submitted, neither the organizer nor the owner can unilaterally cancel; cancellation requires randomness timeout or a council resolution. Winners call `claim`. The owner should move to a multisig. Code cannot substitute for a multisig deployment.
 
-## 方式 A：准备好配置后跑脚本（推荐）
+## Option A: Fill config, then run the script (recommended)
 
-1. 复制 `launch-defaults.example.json` 为 `launch-defaults.json`（不要提交含真实运维地址的文件，若其中有密钥更不能提交）。
-2. 填入真实的 `authorizedBackend`、`guardian`、`treasury`、`council`、`councilThreshold`、`disputeBondAmount`、`resolutionDelaySeconds`。零地址会被脚本拒绝。
-3. 脚本要求挑战期至少 24 小时、争议窗口至少 72 小时、领取期至少 24 小时、保证金至少 1、理事会至少 2-of-3，并且 owner、后端、guardian、treasury 四个地址互不相同。中奖证明不能关闭。
-4. 只在确认后执行：
+1. Copy `launch-defaults.example.json` to `launch-defaults.json` (do not commit a file that contains real ops addresses; never commit secrets).
+2. Fill in real `authorizedBackend`, `guardian`, `treasury`, `council`, `councilThreshold`, `disputeBondAmount`, and `resolutionDelaySeconds`. Zero addresses are rejected by the script.
+3. The script requires challenge period at least 24 hours, dispute window at least 72 hours, claim period at least 24 hours, bond at least 1, council at least 2-of-3, and four distinct addresses for owner, backend, guardian, and treasury. Winner proofs cannot be disabled.
+4. Run only after confirmation:
 
 ```bash
 APPLY_LAUNCH_DEFAULTS=YES LAUNCH_DEFAULTS_PATH=./launch-defaults.json \
   npx hardhat run scripts/apply-launch-defaults.js --network baseSepolia
 ```
 
-不要在未填写配置或未确认的情况下运行。当前测试网演示**不应**马上套用生产窗口，否则正在进行的短窗口演示会受影响。
+Do not run without filled config and confirmation. Do **not** immediately apply production windows to the current testnet demo, or short-window demos in progress will break.
 
-## 方式 B：owner 逐笔调用
+## Option B: Owner calls one by one
 
-用 owner 账户（区块浏览器或已连接的 Hardhat 控制台）调用：
+From the owner account (block explorer or a connected Hardhat console) call:
 
 1. `setChallengePeriod(86400)`
 2. `setDisputeParams(604800, <nonZeroBond>, <resolutionDelay>)`
-3. `setClaimPeriod(604800)`、`setCallbackGasLimit(200000)`、`setVrfFulfillmentTimeout(604800)`
+3. `setClaimPeriod(604800)`, `setCallbackGasLimit(200000)`, `setVrfFulfillmentTimeout(604800)`
 4. `setStakeTokenAllowed(<stablecoin>, true)`
-5. `setAuthorizedBackend(<productionBackend>, true)`，必要时 `setAuthorizedBackend(<testnetDeployer>, false)`
-6. `setGuardian(<guardian>)`、`setTreasury(<treasury>)`，三个地址与 owner、后端都不同
+5. `setAuthorizedBackend(<productionBackend>, true)`, and if needed `setAuthorizedBackend(<testnetDeployer>, false)`
+6. `setGuardian(<guardian>)`, `setTreasury(<treasury>)` — three addresses distinct from owner and backend
 7. `setCouncil([<member1>, <member2>, <member3>], 2)`
-8. 若要把 ConfirmedOwner 迁到多签：按 Chainlink `ConfirmedOwner` 的两步转移（`transferOwnership` / `acceptOwnership`），先在测试网演练。
+8. To move ConfirmedOwner to a multisig: follow Chainlink `ConfirmedOwner` two-step transfer (`transferOwnership` / `acceptOwnership`), and practice on testnet first.
 
-## 后端与 X API
+## Backend and X API
 
-- 未设置 `X_CLIENT_MODE` 时后端会直接失败，不会静默改用 mock。显式 `X_CLIENT_MODE=mock` 在 `NODE_ENV=production` 时也会被拒绝。
-- 接入真数据时，在已 gitignore 的 `backend/.env` 写入 `X_BEARER_TOKEN` 和 OAuth client id，设 `X_CLIENT_MODE=live`。不要提交该文件，也不要把 Bearer 或私钥放进前端环境文件。本仓库不调用线上 `api.x.com`。
-- 登录的 `state` 和 PKCE `code_verifier` 只留在服务端。绑定 nonce 由服务端签发并会过期。不要相信调用方自己传来的 `authenticatedUser`。
-- 快照不完整、回复搜索超出 7 天、或 Premium 状态超过 TTL 时，后端拒绝提交。授权后端只提交 Merkle 根。中奖证明可以由任何人提交，但名次必须等于链上从随机数算出的下标。
+- If `X_CLIENT_MODE` is unset, the backend fails immediately and will not silently fall back to mock. Explicit `X_CLIENT_MODE=mock` is also rejected when `NODE_ENV=production`.
+- For live data, put `X_BEARER_TOKEN` and the OAuth client id into gitignored `backend/.env`, and set `X_CLIENT_MODE=live`. Do not commit that file, and do not put Bearer tokens or private keys in frontend env files. This repository does not call live `api.x.com`.
+- Login `state` and PKCE `code_verifier` stay server-side only. Binding nonces are issued by the server and expire. Do not trust a caller-supplied `authenticatedUser`.
+- The backend refuses to submit when a snapshot is incomplete, reply search exceeds 7 days, or Premium status is past TTL. The authorized backend submits only the Merkle root. Winner proofs can be submitted by anyone, but ranks must equal the on-chain indices derived from the random word.
 
-## 质押代币
+## Stake tokens
 
-- 演示用 Mock USDC 可被任何人 mint，不能用于生产。
-- 生产应使用相应网络的官方 USDC（或已审计的稳定币），先 `setStakeTokenAllowed`，并确认不是 fee-on-transfer 代币（合约会拒绝实收不足的转入）。
-- 官方 Base Sepolia USDC：`0x036CbD53842c5426634e7929541eC2318f3dCF7e`。本轮部署者余额为 0，也没有铸币权限，故未用于演示。
+- Demo Mock USDC can be minted by anyone and must not be used in production.
+- Production should use the network's official USDC (or an audited stablecoin), call `setStakeTokenAllowed` first, and confirm it is not a fee-on-transfer token (the contract rejects under-delivery).
+- Official Base Sepolia USDC: `0x036CbD53842c5426634e7929541eC2318f3dCF7e`. This round the deployer balance was <REDACTED> and there was no mint authority, so it was not used for the demo.
 
-## 上线前仍必须由外部完成的事项
+## Items that must still be completed externally before launch
 
-- 取得真实 X API Bearer 和 OAuth 凭证，并用真实互动做一次绑定与快照演练。代码里没有这些凭证。
-- 把 owner 迁到多签，理事会至少 2-of-3，treasury、guardian、后端地址彼此分开。这些地址要由运营方部署，不能写死在仓库里。
-- 委托**独立的第三方审计公司**完成正式审计。本仓库的内部审阅和这次修复都不是那份审计。
-- 准备主网密钥、主网 VRF 订阅、主网稳定币，再考虑主网部署。不要用这份代码直接对主网发交易。
+- Obtain real X API Bearer and OAuth credentials, and rehearse binding plus snapshot with real engagement. Those credentials are not in the code.
+- Move owner to a multisig; council at least 2-of-3; keep treasury, guardian, and backend addresses separate. Ops must deploy those addresses; they must not be hard-coded in the repo.
+- Commission an **independent third-party audit firm** for a formal audit. This repository's internal review and these fixes are not that audit.
+- Prepare mainnet keys, a mainnet VRF subscription, and mainnet stablecoin before considering a mainnet deploy. Do not send mainnet transactions with this code as-is.
