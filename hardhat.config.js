@@ -18,7 +18,11 @@ function accountsFromEnv() {
   if (!key || key === "your_private_key_here") {
     return [];
   }
-  return [key.startsWith("0x") ? key : `0x${key}`];
+  const hex = key.startsWith("0x") ? key.slice(2) : key;
+  if (!/^[0-9a-fA-F]{64}$/.test(hex)) {
+    throw new Error("PRIVATE_KEY must be a 32-byte hex string");
+  }
+  return [`0x${hex}`];
 }
 
 const accounts = accountsFromEnv();

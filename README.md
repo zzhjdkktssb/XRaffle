@@ -21,17 +21,19 @@ XRaffle addresses this in two ways: organizers must stake **100%** of the declar
 
 One completed giveaway, from locking the prize through the VRF draw and the winner's claim.
 
+See how the UI evolved: [docs/design-history](docs/design-history/README.md).
+
 ![Create a giveaway: 10 mUSDC prize, 1 winner, prize staked at creation](docs/screenshots/01-create-campaign-form.png)
 
 *Create a giveaway: 10 mUSDC prize, 1 winner, prize staked at creation*
 
-![Raffle #0 is Staked: the full 10 mUSDC prize is locked in the contract](docs/screenshots/02-prize-locked-staked.png)
+![Raffle #1 is Staked: the full 10 mUSDC prize is locked in the contract](docs/screenshots/02-prize-locked-staked.png)
 
-*Raffle #0 is "Staked": the full 10 mUSDC prize is locked in the contract*
+*Raffle #1 is "Staked": the full 10 mUSDC prize is locked in the contract*
 
-![Participant roster of 3 test wallets; its Merkle root matches the one on-chain](docs/screenshots/03-participant-roster-merkle-root.png)
+![Participant roster of 3 test wallets; local Merkle root shown, on-chain count 3](docs/screenshots/03-participant-roster-merkle-root.png)
 
-*Participant roster (3 test wallets); its Merkle root matches the one on-chain*
+*Participant roster of 3 test wallets; local Merkle root shown, on-chain count 3*
 
 ![Draw requested, Awaiting randomness from Chainlink VRF](docs/screenshots/04-draw-requested-waiting-vrf.png)
 
@@ -45,7 +47,7 @@ One completed giveaway, from locking the prize through the VRF draw and the winn
 
 *Winner address selected by the on-chain random word*
 
-This was a real end-to-end run on Base Sepolia (contract `0x46C04AfDCbae97645B56Cf71EC71aa7E8b20fAa1`) using test wallets and Mock USDC; the winner's claim transaction is https://sepolia.basescan.org/tx/0xaeda48b2f30ca7d8ca4f9facc2f3baeefc6f0427458ee088441b9b74ed943184 ; the post ID shown is a placeholder.
+This was a real end-to-end run of Raffle #1 on Base Sepolia (contract `0x46C04AfDCbae97645B56Cf71EC71aa7E8b20fAa1`) using test wallets and Mock USDC; the winner's claim transaction is https://sepolia.basescan.org/tx/0x542f644a34f6a08be3ba1aef84994fdf50f3b7e9693ff94c370eafccbcf1a8d2 ; the post ID shown is a placeholder.
 
 ## What the project does
 
@@ -70,7 +72,7 @@ Currently deployed on **Base Sepolia** (chain ID `84532`). Source is verified on
 - Testnet stake token is Mock USDC: `0xBc1787A69f14D8D6E75A5eeE16F3Fc98a8b6F448`  
   Symbol `mUSDC`, 6 decimals, name "Mock USDC (Base Sepolia demo)". Anyone can mint. It is not mainnet USDC and must not be treated as real money.
 
-An earlier contract `0xE7C14bBd5499eC670597E6D09Fc1028661ae73FB` is **deprecated**. The frontend default address and `frontend/.env.example` point at the current deployment. `backend/base-sepolia.env.example` still has the deprecated address.
+An earlier contract `0xE7C14bBd5499eC670597E6D09Fc1028661ae73FB` is **deprecated**. The frontend default (`frontend/config.ts` and `frontend/.env.example`), backend examples, and scripts all point at the current deployment above.
 
 Default timings in the contract source: challenge period 24 hours (minimum 1 hour), dispute window 7 days (minimum 72 hours), claim period 7 days (minimum 1 day). If values were changed on-chain, on-chain reads win. See `DEPLOY.md` for finer deploy and VRF steps.
 
@@ -103,13 +105,13 @@ npm run backend
 
 Local `.env` needs `BACKEND_PRIVATE_KEY` and `LOTTERY_ADDRESS` (current contract), and you must set `X_CLIENT_MODE` explicitly. If unset, the backend will neither fall back to mock data nor call X. Use `X_CLIENT_MODE=mock` for local testing. Variable names are in `backend.env.example`; keep secrets on your machine only and do not commit them.
 
-`npm run backend:base-sepolia` reads `backend/.env`. The sample file still has the deprecated contract address—change it to the current one after copying. Keep `X_CLIENT_MODE=mock` until you have a real Bearer token.
+`npm run backend:base-sepolia` reads `backend/base-sepolia.env.example` and then `backend/.env`. The sample address is the current contract. Keep `X_CLIENT_MODE=mock` until you have a real Bearer token. To reuse the deploy key from the root `.env` on this testnet only, set `ALLOW_DEPLOYER_KEY_AS_BACKEND=YES`. Otherwise put `BACKEND_PRIVATE_KEY` in `backend/.env`. That reuse is refused when `NODE_ENV=production`.
 
 To walk through everything locally without X credentials or testnet ETH: from the root run `npm run local:frontend` (starts a local node and writes `frontend/.env.local`), then `npm run frontend:dev`. After staking you can run `npm run local:demo`.
 
 ## Project status and disclaimer
 
-- This is a testnet prototype for trial and review. It has not had a third-party security audit.
+- This is a testnet prototype for trial and review. It has not had a third-party security audit. An old internal note about an earlier design is not in this repository. It was not a description of the current contracts and it was not an audit.
 - It is not deployed to mainnet and must not be treated as a production system or a real-money raffle.
 - X and xAI have not approved or endorsed this project.
 - Official X API (reading engagement, OAuth login, filtering by subscription type) is implemented and tested with mock responses. It has not been exercised against live `api.x.com` with real developer credentials.
@@ -122,8 +124,9 @@ To walk through everything locally without X credentials or testnet ETH: from th
 - `backend/`, `backend-index.js`: roster, wallet binding, and X API client.
 - `frontend/`: English UI (browse, create, stake, campaign detail).
 - `test/`: Hardhat tests covering contracts, backend, and mocked X API client behavior.
-- `scripts/`: deploy, local demo, and testnet helper scripts.
+- `scripts/`: deploy, local demo, and testnet helper scripts. Shared Base Sepolia addresses live in `scripts/lib/baseSepolia.js`.
 - Longer notes live in `DEPLOY.md` and `X-API-integration-notes.md`. Those docs are not audit reports.
+- Older deploy reports and the early design are in `docs/history/`. Screenshots stay in `docs/screenshots/`. The internal review and the VRF subscription record are not in this repository.
 
 ## About the author
 
