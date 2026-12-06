@@ -10,6 +10,36 @@ There are too many fake raffles on X. Organizers never deliver prizes, or they m
 
 XRaffle addresses this in two ways: organizers must stake **100%** of the declared prize value in stablecoin into the contract as a delivery bond; draws use on-chain, verifiable randomness so organizers cannot hand-pick winners. Real raffles can be verified; fake raffles become unprofitable.
 
+## Demo (Base Sepolia testnet)
+
+One completed giveaway, from locking the prize through the VRF draw and the winner's claim.
+
+![Create a giveaway: 10 mUSDC prize, 1 winner, prize staked at creation](docs/screenshots/01-create-campaign-form.png)
+
+*Create a giveaway: 10 mUSDC prize, 1 winner, prize staked at creation*
+
+![Raffle #0 is Staked: the full 10 mUSDC prize is locked in the contract](docs/screenshots/02-prize-locked-staked.png)
+
+*Raffle #0 is "Staked": the full 10 mUSDC prize is locked in the contract*
+
+![Participant roster of 3 test wallets; its Merkle root matches the one on-chain](docs/screenshots/03-participant-roster-merkle-root.png)
+
+*Participant roster (3 test wallets); its Merkle root matches the one on-chain*
+
+![Draw requested, Awaiting randomness from Chainlink VRF](docs/screenshots/04-draw-requested-waiting-vrf.png)
+
+*Draw requested, "Awaiting randomness" from Chainlink VRF*
+
+![Random word returned, prize distributed, locked amount back to 0](docs/screenshots/05-winner-announced-prize-claimed.png)
+
+*Random word returned, prize distributed, locked amount back to 0*
+
+![Winner address selected by the on-chain random word](docs/screenshots/06-winner-address-and-claim-section.png)
+
+*Winner address selected by the on-chain random word*
+
+This was a real end-to-end run on Base Sepolia (contract `0x46C04AfDCbae97645B56Cf71EC71aa7E8b20fAa1`) using test wallets and Mock USDC; the winner's claim transaction is https://sepolia.basescan.org/tx/0xaeda48b2f30ca7d8ca4f9facc2f3baeefc6f0427458ee088441b9b74ed943184 ; the post ID shown is a placeholder.
+
 ## What the project does
 
 Participants do not pay and do not stake. The organizer is the one who must lock funds first.
