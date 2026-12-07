@@ -52,24 +52,24 @@
 
 :root,
 .dark {
-    --background: oklch(0.128 0 0);
-    --foreground: oklch(0.97 0 0);
-    --card: oklch(0.168 0 0);
-    --card-foreground: oklch(0.97 0 0);
-    --popover: oklch(0.168 0 0);
-    --popover-foreground: oklch(0.97 0 0);
-    --primary: oklch(0.97 0 0);
-    --primary-foreground: oklch(0.145 0 0);
-    --secondary: oklch(0.22 0 0);
-    --secondary-foreground: oklch(0.97 0 0);
-    --muted: oklch(0.21 0 0);
-    --muted-foreground: oklch(0.74 0 0);
-    --accent: oklch(0.22 0 0);
-    --accent-foreground: oklch(0.97 0 0);
-    --destructive: oklch(0.72 0.16 25);
-    --border: oklch(0.3 0 0);
-    --input: oklch(0.32 0 0);
-    --ring: oklch(0.72 0 0);
+    --background: #09090b;
+    --foreground: #fafafa;
+    --card: #0f0f12;
+    --card-foreground: #fafafa;
+    --popover: #16161a;
+    --popover-foreground: #fafafa;
+    --primary: #fafafa;
+    --primary-foreground: #09090b;
+    --secondary: #1f1f24;
+    --secondary-foreground: #fafafa;
+    --muted: #16161a;
+    --muted-foreground: #b4b4bd;
+    --accent: #1f1f24;
+    --accent-foreground: #fafafa;
+    --destructive: #ff8f87;
+    --border: rgb(255 255 255 / 0.09);
+    --input: #74747f;
+    --ring: #fafafa;
     --chart-1: oklch(0.87 0 0);
     --chart-2: oklch(0.7 0 0);
     --chart-3: oklch(0.55 0 0);
@@ -88,7 +88,7 @@
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
+    @apply border-border;
   }
   html {
     @apply bg-background font-sans text-foreground antialiased;
@@ -102,11 +102,6 @@
   ::selection {
     background: oklch(0.92 0 0);
     color: oklch(0.15 0 0);
-  }
-  input[type="checkbox"] {
-    accent-color: oklch(0.97 0 0);
-    width: 0.9rem;
-    height: 0.9rem;
   }
   .font-display {
     font-family: var(--font-sans);

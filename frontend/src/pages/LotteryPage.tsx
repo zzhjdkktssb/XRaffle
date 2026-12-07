@@ -12,6 +12,17 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
+import { AddressChip, ExtLink } from "@/components/v3/AddressChip.tsx"
+import { InfoTip } from "@/components/v3/InfoTip.tsx"
+import { amountParts } from "@/components/v3/amount.ts"
+import { Counter } from "@/components/v3/Counter.tsx"
+import { Disclosure } from "@/components/v3/Disclosure.tsx"
+import { IconFlag, IconPeople, IconTree, IconUser } from "@/components/v3/icons.tsx"
+import { Identicon } from "@/components/v3/Identicon.tsx"
+import { LearnMore } from "@/components/v3/LearnMore.tsx"
+import { Lifecycle } from "@/components/v3/Lifecycle.tsx"
+import { Seal } from "@/components/v3/Story.tsx"
+import { VLink } from "@/components/v3/VLink.tsx"
 import { appConfig } from "@/config.ts"
 import { readDemoProfile, writeDemoProfile, type DemoChecks } from "@/lib/eligibility.ts"
 import { explainError } from "@/lib/errors.ts"
@@ -199,82 +210,108 @@ export function LotteryPage() {
   const explorer = basescanAddress(appConfig.lottery, appConfig.chainId)
   const link = postUrl(lottery.xPostId)
 
+  const prize = amountParts(lottery.prizeValue, shownDecimals, shownSymbol)
+  const locked = amountParts(lottery.stakeAmount, shownDecimals, shownSymbol)
+  const randomText = randomWord && randomWord > 0n ? `${randomWord.toString(16).slice(0, 12)}…` : "None yet"
+
   return (
-    <div className="space-y-5">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="font-mono text-[11px] text-muted-foreground">Raffle #{idText}</p>
-          <h1 className="font-mono text-xl tracking-tight break-all sm:text-3xl">{lottery.xPostId}</h1>
-          <div className="mt-2 flex flex-wrap items-center gap-2">
-            <StatusBadge status={lottery.status} />
-            {lottery.status === 0 ? <span className="text-sm text-muted-foreground">Not staked yet</span> : null}
-            {paused ? (
-              <span className="inline-flex items-center gap-1.5 text-sm text-muted-foreground">
-                <span className="size-1.5 rounded-full bg-red-400" aria-hidden="true" />
-                Contract paused
-              </span>
-            ) : null}
-          </div>
+    <div className="container">
+      <div className="dhead">
+        <div className="dhead-top">
+          <span className="t-eyebrow">Raffle #{idText}</span>
+          <VLink className="btn btn-ghost" to="/">
+            Back to list
+          </VLink>
         </div>
-        <Button asChild variant="outline" className="shrink-0">
-          <Link to="/">Back to list</Link>
-        </Button>
+        <h1 style={{ viewTransitionName: `xr-post-${idText}`, viewTransitionClass: "morph" }}>{lottery.xPostId}</h1>
+        <div className="row">
+          <StatusBadge status={lottery.status} />
+          {lottery.status === 0 ? <span className="t-small">Not staked yet</span> : null}
+          {paused ? (
+            <span className="t-small" style={{ display: "inline-flex", alignItems: "center", gap: "0.4rem" }}>
+              <span style={{ width: 7, height: 7, borderRadius: 99, background: "var(--danger)" }} aria-hidden="true" />
+              Contract paused
+            </span>
+          ) : null}
+        </div>
       </div>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>On-chain state</CardTitle>
-          <CardDescription>Numbers come from the contract, not the X API.</CardDescription>
-        </CardHeader>
-        <CardContent className="grid gap-3 text-sm sm:grid-cols-2">
-          <Fact label="Organizer" value={shortAddress(lottery.organizer)} />
-          <Fact label="Stated prize" value={formatToken(lottery.prizeValue, shownDecimals, shownSymbol)} />
-          <Fact label="Currently locked" value={formatToken(lottery.stakeAmount, shownDecimals, shownSymbol)} />
-          <Fact label="Winner count" value={String(lottery.winnerCount)} />
-          <Fact label="Draw time" value={`${formatWhen(lottery.drawTime)} · ${remaining(Number(lottery.drawTime)).replace("Time reached", "Due")}`} />
-          <Fact label="Stake token" value={shortAddress(lottery.stakeToken)} />
-          <Fact label="Challenge period (set at creation)" value={formatDuration(lottery.challengePeriod)} />
-          <Fact label="Dispute window (set at creation)" value={formatDuration(lottery.disputeWindow)} />
-          <Fact label="Claim period (set at creation)" value={formatDuration(lottery.claimPeriod)} />
-          <Fact label="Participants" value={lottery.participantCount > 0n ? String(lottery.participantCount) : "None yet"} />
-          <Fact
-            label="Share per winner"
-            value={
-              lottery.prizePerWinner > 0n
-                ? `${formatToken(lottery.prizePerWinner, shownDecimals, shownSymbol)}${lottery.remainder > 0n ? `, remainder ${formatToken(lottery.remainder, shownDecimals, shownSymbol)} to rank 1` : ""}`
-                : "Computed after winners are set"
-            }
-          />
-          <Fact
-            label="Merkle root"
-            value={lottery.participantsRoot === ZERO_ROOT ? "None yet" : `${lottery.participantsRoot.slice(0, 10)}…`}
-          />
-          <Fact
-            label="Random word"
-            value={randomWord && randomWord > 0n ? `${randomWord.toString(16).slice(0, 12)}…` : "None yet"}
-          />
-        </CardContent>
-      </Card>
-
-      {link ? (
-        <p className="text-sm">
-          <a className="underline underline-offset-4" href={link} target="_blank" rel="noreferrer">
-            View this post on X
-          </a>
-          <span className="text-muted-foreground">. This only opens the page; it will not like, follow, or repost for you.</span>
-        </p>
-      ) : (
-        <p className="text-sm text-muted-foreground">Post ID is not digits-only, so no X link is generated and it is not queried.</p>
-      )}
-      {explorer ? (
-        <p className="text-sm">
-          <a className="underline underline-offset-4" href={explorer} target="_blank" rel="noreferrer">
-            View contract on Basescan
-          </a>
-        </p>
-      ) : null}
-
-      <XAccountPanel key={me ?? "signed-out"} address={me} />
+      <div className="with-rail">
+        <div className="main-col">
+      <section className="prize-hero">
+        <div className="ph-top">
+          <div className="ph-amount">
+            <h2 className="lab">
+              On-chain state
+              <InfoTip label="About on-chain state" text="Numbers come from the contract, not the X API." />
+            </h2>
+            <p className="sr-only">Stated prize</p>
+            <b style={{ viewTransitionName: `xr-prize-${idText}`, viewTransitionClass: "morph" }}>
+              <Counter value={prize.value} decimals={prize.fraction} />
+              <small>{prize.sym}</small>
+            </b>
+            <span className="t-caption">Stated prize</span>
+          </div>
+          <Seal />
+        </div>
+        <dl className="ph-stats">
+          <div>
+            <dt>Currently locked</dt>
+            <dd>
+              <Counter value={locked.value} decimals={locked.fraction} />
+              <small>{locked.sym}</small>
+            </dd>
+          </div>
+          <div>
+            <dt>Winner count</dt>
+            <dd>
+              <Counter value={Number(lottery.winnerCount)} />
+            </dd>
+          </div>
+          <div>
+            <dt>Participants</dt>
+            <dd>
+              {lottery.participantCount > 0n ? <Counter value={Number(lottery.participantCount)} /> : "None yet"}
+            </dd>
+          </div>
+        </dl>
+        {lottery.status <= 5 ? <Lifecycle status={lottery.status} /> : null}
+        <LearnMore label="All on-chain facts">
+          <dl className="facts2">
+            <div>
+              <dt>Draw time</dt>
+              <dd>{`${formatWhen(lottery.drawTime)} · ${remaining(Number(lottery.drawTime)).replace("Time reached", "Due")}`}</dd>
+            </div>
+            <div>
+              <dt>Share per winner</dt>
+              <dd>
+                {lottery.prizePerWinner > 0n
+                  ? `${formatToken(lottery.prizePerWinner, shownDecimals, shownSymbol)}${lottery.remainder > 0n ? `, remainder ${formatToken(lottery.remainder, shownDecimals, shownSymbol)} to rank 1` : ""}`
+                  : "Computed after winners are set"}
+              </dd>
+            </div>
+            <div>
+              <dt>Challenge period (set at creation)</dt>
+              <dd>{formatDuration(lottery.challengePeriod)}</dd>
+            </div>
+            <div>
+              <dt>Dispute window (set at creation)</dt>
+              <dd>{formatDuration(lottery.disputeWindow)}</dd>
+            </div>
+            <div>
+              <dt>Claim period (set at creation)</dt>
+              <dd>{formatDuration(lottery.claimPeriod)}</dd>
+            </div>
+            <div>
+              <dt>Stake token</dt>
+              <dd>{shortAddress(lottery.stakeToken)}</dd>
+            </div>
+            <div>
+              <dt>Merkle root</dt>
+              <dd>{lottery.participantsRoot === ZERO_ROOT ? "None yet" : `${lottery.participantsRoot.slice(0, 10)}…`}</dd>
+            </div>
+          </dl>
+        </LearnMore>
+      </section>
 
       {organizer && lottery.status === 0 ? (
         <Card>
@@ -363,39 +400,49 @@ export function LotteryPage() {
       />
 
       {lottery.winners.length > 0 ? (
-        <Card>
-          <CardHeader>
-            <CardTitle>Winner addresses</CardTitle>
-            <CardDescription>Ranks come from on-chain randomness and participant count. The page only shows addresses the contract already accepted.</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-2 text-sm">
-            {lottery.winners.map((winner) => (
-              <p key={winner} className={`font-mono ${me && getAddress(winner) === me ? "font-semibold" : ""}`}>
-                {winner}
-                {me && getAddress(winner) === me ? " · this is the connected wallet" : ""}
-              </p>
-            ))}
-          </CardContent>
-        </Card>
+        <section className="panel" style={{ order: 1 }}>
+          <div className="panel-head">
+            <h2>
+              Winner addresses
+              <InfoTip
+                label="About winner addresses"
+                text="Ranks come from on-chain randomness and participant count. The page only shows addresses the contract already accepted."
+              />
+            </h2>
+            <span className="t-eyebrow">#{lottery.winners.length}</span>
+          </div>
+          {lottery.winners.map((winner) => {
+            const mine = Boolean(me && getAddress(winner) === me)
+            return (
+              <div key={winner} className="winner2">
+                <Identicon address={winner} />
+                <div className="who">
+                  <small>Winner</small>
+                  <AddressChip value={winner} label="Copy winner address" full />
+                  {mine ? <span> · this is the connected wallet</span> : null}
+                </div>
+              </div>
+            )
+          })}
+          {lottery.status === 4 || lottery.status === 5 ? (
+            <ClaimCard
+              lottery={lottery}
+              lotteryId={lotteryId}
+              me={me}
+              decimals={shownDecimals}
+              symbol={shownSymbol}
+              busy={busy}
+              disputeOpen={Boolean(dispute?.open)}
+              onRun={run}
+              write={writeContractAsync}
+            />
+          ) : null}
+        </section>
       ) : lottery.status === 4 ? (
-        <Alert>
+        <Alert style={{ order: 1 }}>
           <AlertTitle>Randomness is back; winners not written yet</AlertTitle>
           <AlertDescription>Anyone can submit proofs from the local roster and on-chain randomness. The roster must match the submitted Merkle root; this page does not change ranks.</AlertDescription>
         </Alert>
-      ) : null}
-
-      {lottery.winners.length > 0 && (lottery.status === 4 || lottery.status === 5) ? (
-        <ClaimCard
-          lottery={lottery}
-          lotteryId={lotteryId}
-          me={me}
-          decimals={shownDecimals}
-          symbol={shownSymbol}
-          busy={busy}
-          disputeOpen={Boolean(dispute?.open)}
-          onRun={run}
-          write={writeContractAsync}
-        />
       ) : null}
 
       <DisputeCard
@@ -415,7 +462,7 @@ export function LotteryPage() {
       />
 
       {showCancel ? (
-        <Card>
+        <Card style={{ order: 6 }}>
           <CardHeader>
             <CardTitle>Cancel and refund stake</CardTitle>
             <CardDescription>
@@ -444,7 +491,7 @@ export function LotteryPage() {
           </CardContent>
         </Card>
       ) : rootSet && (lottery.status === 1 || lottery.status === 2 || lottery.status === 3) ? (
-        <Alert>
+        <Alert style={{ order: 6 }}>
           <AlertTitle>Cannot cancel unilaterally after snapshot</AlertTitle>
           <AlertDescription>
             {lottery.status === 3
@@ -455,7 +502,7 @@ export function LotteryPage() {
       ) : null}
 
       {organizer && lottery.winners.length > 0 && (lottery.status === 4 || lottery.status === 5) ? (
-        <Card>
+        <Card style={{ order: 6 }}>
           <CardHeader>
             <CardTitle>Refund unclaimed stake</CardTitle>
             <CardDescription>
@@ -515,7 +562,60 @@ export function LotteryPage() {
         write={writeContractAsync}
       />
 
-      <TxNotice hash={hash} error={error} pending={busy} />
+      <XAccountPanel key={me ?? "signed-out"} address={me} />
+
+      <div style={{ order: 8 }}>
+        <TxNotice hash={hash} error={error} pending={busy} />
+      </div>
+        </div>
+        <aside className="rail-col" aria-label="Verify on-chain">
+          <div className="card rail2">
+            <div className="verify-head">
+              <span className="t-eyebrow">Verify</span>
+              <span className="chip ok">
+                <i />
+                On-chain
+              </span>
+            </div>
+            <div className="ri">
+              <span>Contract</span>
+              <AddressChip value={appConfig.lottery} label="Copy contract address" />
+            </div>
+            <div className="ri">
+              <span>Organizer</span>
+              <AddressChip value={lottery.organizer} label="Copy organizer address" />
+            </div>
+            <div className="ri">
+              <span>Stake token</span>
+              <AddressChip value={lottery.stakeToken} label="Copy stake token address" />
+            </div>
+            <div className="ri">
+              <span>Merkle root</span>
+              {lottery.participantsRoot === ZERO_ROOT ? (
+                <span className="addr-text">None yet</span>
+              ) : (
+                <AddressChip value={lottery.participantsRoot} label="Copy Merkle root address" />
+              )}
+            </div>
+            <div className="ri">
+              <span>Random word</span>
+              <span className="addr">
+                <span className="addr-text">{randomText}</span>
+              </span>
+            </div>
+            <hr className="divider" />
+            {link ? (
+              <span className="label-row">
+                <ExtLink href={link}>View this post on X</ExtLink>
+                <InfoTip label="About this link" text=". This only opens the page; it will not like, follow, or repost for you." />
+              </span>
+            ) : (
+              <p className="t-small">Post ID is not digits-only, so no X link is generated and it is not queried.</p>
+            )}
+            {explorer ? <ExtLink href={explorer}>View contract on Basescan</ExtLink> : null}
+          </div>
+        </aside>
+      </div>
     </div>
   )
 }
@@ -536,15 +636,6 @@ function Missing({ message }: { message: string }) {
   )
 }
 
-function Fact({ label, value }: { label: string; value: string }) {
-  return (
-    <div>
-      <p className="text-[11px] text-muted-foreground">{label}</p>
-      <p className="break-all font-mono text-[13px] leading-5 tabular-nums">{value}</p>
-    </div>
-  )
-}
-
 function XAccountPanel({ address }: { address?: Address }) {
   const [profile, setProfile] = useState(() => readDemoProfile(address))
 
@@ -554,54 +645,52 @@ function XAccountPanel({ address }: { address?: Address }) {
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Sign in with X</CardTitle>
-        <CardDescription>Entry is closed. It does not call api.x.com or api.twitter.com, and will not show as verified.</CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-3">
+    <Disclosure title="Sign in with X" icon={<IconUser />} state="Closed" order={5}>
+      <p className="t-small">Entry is closed. It does not call api.x.com or api.twitter.com, and will not show as verified.</p>
+      <div className="btn-row">
         <Button type="button" disabled>
           Sign in with X
         </Button>
-        <p className="text-sm text-muted-foreground">
-          Eligibility checks stay in this browser for local demo only. They are not a binding proof and cannot build an official snapshot.
-        </p>
-        <div className="space-y-2">
-          <Label htmlFor="handle">Demo X handle</Label>
-          <Input
-            id="handle"
-            value={profile.handle}
-            placeholder="Optional"
-            disabled={!address}
-            onChange={(event) => update({ ...profile, handle: event.target.value })}
-          />
-        </div>
-        <ul className="space-y-2 text-sm">
-          {CHECKS.map((item) => (
-            <li key={item.key}>
-              <label className="flex items-center gap-2">
-                <input
-                  type="checkbox"
-                  disabled={!address}
-                  checked={profile.checks[item.key]}
-                  onChange={(event) =>
-                    update({
-                      ...profile,
-                      checks: { ...profile.checks, [item.key]: event.target.checked },
-                    })
-                  }
-                />
-                <span>
-                  {item.label}
-                  <span className="text-muted-foreground"> · unverified</span>
-                </span>
-              </label>
-            </li>
-          ))}
-        </ul>
-        {!address ? <p className="text-sm text-muted-foreground">After you connect a wallet, these demo checks are stored locally.</p> : null}
-      </CardContent>
-    </Card>
+      </div>
+      <p className="t-small">
+        Eligibility checks stay in this browser for local demo only. They are not a binding proof and cannot build an official snapshot.
+      </p>
+      <div className="field">
+        <Label htmlFor="handle">Demo X handle</Label>
+        <Input
+          id="handle"
+          className="input sans"
+          value={profile.handle}
+          placeholder="Optional"
+          disabled={!address}
+          onChange={(event) => update({ ...profile, handle: event.target.value })}
+        />
+      </div>
+      <ul className="form" style={{ gap: "0.625rem" }}>
+        {CHECKS.map((item) => (
+          <li key={item.key}>
+            <label className={address ? "check" : "check is-disabled"}>
+              <input
+                type="checkbox"
+                disabled={!address}
+                checked={profile.checks[item.key]}
+                onChange={(event) =>
+                  update({
+                    ...profile,
+                    checks: { ...profile.checks, [item.key]: event.target.checked },
+                  })
+                }
+              />
+              <span>
+                {item.label}
+                <span className="dim"> · unverified</span>
+              </span>
+            </label>
+          </li>
+        ))}
+      </ul>
+      {!address ? <p className="t-small">After you connect a wallet, these demo checks are stored locally.</p> : null}
+    </Disclosure>
   )
 }
 
@@ -692,15 +781,12 @@ function RosterCard({
     now < Number(lottery.snapshotTime + lottery.challengePeriod)
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Snapshot, draw, and winner proofs</CardTitle>
-        <CardDescription>
-          The roster lives only in this browser; leaves are double-hashes of (index, address). Submitting the snapshot root must be signed by an authorized backend. The current wallet{" "}
-          {isBackend ? "is" : "is not"} an authorized backend. Winner ranks come from the random word; anyone can submit matching proofs.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-3">
+    <Disclosure title="Snapshot, draw, and winner proofs" icon={<IconTree />} state={`${accounts.length} in roster`} order={2}>
+      <p className="t-small">
+        The roster lives only in this browser; leaves are double-hashes of (index, address). Submitting the snapshot root must be signed by an authorized backend. The current wallet{" "}
+        {isBackend ? "is" : "is not"} an authorized backend. Winner ranks come from the random word; anyone can submit matching proofs.
+      </p>
+      <div className="form">
         <Label htmlFor="roster">Local demo roster, one address per line</Label>
         <Textarea id="roster" className="font-mono text-xs" rows={5} value={text} onChange={(event) => setText(event.target.value)} placeholder="0x..." />
         <div className="flex flex-wrap gap-2">
@@ -849,8 +935,8 @@ function RosterCard({
             )}
           </div>
         ) : null}
-      </CardContent>
-    </Card>
+      </div>
+    </Disclosure>
   )
 }
 
@@ -892,37 +978,30 @@ function ClaimCard({
   const already = claimed.data === true
   const amount = typeof claimable.data === "bigint" ? claimable.data : 0n
 
+  const claimText = already ? "Already claimed" : amount > 0n ? "Not claimed yet" : "This wallet is not on the winner list"
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Winner claim</CardTitle>
-        <CardDescription>
-          Each winner claims a fixed share of {formatToken(lottery.prizePerWinner, decimals, symbol)}.
-          {lottery.remainder > 0n ? ` Rank 1 also claims the remainder ${formatToken(lottery.remainder, decimals, symbol)}.` : ""}
-          The organizer cannot change amounts or claim for others.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-2 text-sm">
-        <p>Claimable for this wallet: {me ? formatToken(amount, decimals, symbol) : "Connect a wallet first"}</p>
-        <p>Claim status: {already ? "Already claimed" : amount > 0n ? "Not claimed yet" : "This wallet is not on the winner list"}</p>
-        {disputeOpen ? <p className="text-destructive">A dispute is still open; claims will fail.</p> : null}
-        <Button
-          disabled={busy || !me || already || amount === 0n || disputeOpen}
-          onClick={() =>
-            onRun(() =>
-              write({
-                address: appConfig.lottery,
-                abi: xlotteryAbi,
-                functionName: "claim",
-                args: [lotteryId],
-              }),
-            )
-          }
-        >
-          Claim my share
-        </Button>
-      </CardContent>
-    </Card>
+    <div className="claim-row">
+      <div className="claim-state">
+        <small className="label-row">
+          Winner claim
+          <InfoTip
+            label="About winner claim"
+            text={
+              <>
+                Each winner claims a fixed share of {formatToken(lottery.prizePerWinner, decimals, symbol)}.
+                {lottery.remainder > 0n ? ` Rank 1 also claims the remainder ${formatToken(lottery.remainder, decimals, symbol)}.` : ""} The organizer cannot change amounts or claim for others.
+              </>
+            }
+          />
+        </small>
+        <b>Claimable for this wallet: {me ? formatToken(amount, decimals, symbol) : "Connect a wallet first"}</b>
+        <span className="sr-only">Claim status: {claimText}</span>
+      </div>
+      {disputeOpen ? <p className="help" style={{ color: "var(--danger)" }}>A dispute is still open; claims will fail.</p> : null}
+      <Button size="lg" disabled={busy || !me || already || amount === 0n || disputeOpen} onClick={() => onRun(() => write({ address: appConfig.lottery, abi: xlotteryAbi, functionName: "claim", args: [lotteryId] }))}>
+        Claim my share
+      </Button>
+    </div>
   )
 }
 
@@ -962,15 +1041,12 @@ function DisputeCard({
   const canRaise = (lottery.status === 4 || lottery.status === 5) && windowOpen && !dispute?.open && !organizer
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Dispute</CardTitle>
-        <CardDescription>
-          Raising a dispute locks {formatToken(bond, decimals, symbol)}. Each address may raise once; the organizer cannot dispute their own raffle. The window starts when winners are set and runs until{" "}
-          {winnersSetAt > 0n ? formatWhen(winnersSetAt + disputeWindow) : "after winners are set"}.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-3 text-sm">
+    <Disclosure title="Dispute" icon={<IconFlag />} state={dispute?.open ? "Dispute still open" : "None open"} defaultOpen={Boolean(dispute?.open)} order={3}>
+      <p className="t-small">
+        Raising a dispute locks {formatToken(bond, decimals, symbol)}. Each address may raise once; the organizer cannot dispute their own raffle. The window starts when winners are set and runs until{" "}
+        {winnersSetAt > 0n ? formatWhen(winnersSetAt + disputeWindow) : "after winners are set"}.
+      </p>
+      <div className="form">
         {dispute?.open ? (
           <Alert>
             <AlertTitle>Dispute still open</AlertTitle>
@@ -1020,8 +1096,8 @@ function DisputeCard({
                 : "Disputes can only be raised after winners are set."}
           </p>
         )}
-      </CardContent>
-    </Card>
+      </div>
+    </Disclosure>
   )
 }
 
@@ -1087,16 +1163,13 @@ function CouncilCard({
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Council proposals</CardTitle>
-        <CardDescription>
-          Current wallet {isCouncil ? "is" : "is not"} a council member. Threshold {councilThreshold?.toString() ?? "—"}, resolution delay{" "}
-          {resolutionDelay !== undefined ? formatDuration(resolutionDelay) : "—"}.
-          {treasury ? ` Treasury ${shortAddress(treasury)}.` : ""}
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-3 text-sm">
+    <Disclosure title="Council proposals" icon={<IconPeople />} state={`${total} proposals`} order={4}>
+      <p className="t-small">
+        Current wallet {isCouncil ? "is" : "is not"} a council member. Threshold {councilThreshold?.toString() ?? "—"}, resolution delay{" "}
+        {resolutionDelay !== undefined ? formatDuration(resolutionDelay) : "—"}.
+        {treasury ? ` Treasury ${shortAddress(treasury)}.` : ""}
+      </p>
+      <div className="form">
         {isCouncil ? (
           <div className="space-y-2">
             <Label htmlFor="council-target">Compensate target address</Label>
@@ -1224,8 +1297,8 @@ function CouncilCard({
             )
           })}
         </div>
-      </CardContent>
-    </Card>
+      </div>
+    </Disclosure>
   )
 }
 
