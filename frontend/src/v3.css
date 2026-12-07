@@ -376,7 +376,7 @@ body { animation: page-in 380ms var(--ease-out) both; }
   font-family: var(--font-mono); font-size: clamp(2.5rem, 1.8rem + 2.6vw, 3.5rem); font-weight: 500;
   letter-spacing: -0.06em; line-height: 0.95; font-variant-numeric: tabular-nums;
 }
-.rc-prize span { font-family: var(--font-mono); color: var(--t3); font-size: var(--fs-small); }
+.rc-prize > span { font-family: var(--font-mono); color: var(--t3); font-size: var(--fs-small); letter-spacing: 0; }
 .rc-post { font-family: var(--font-mono); font-size: 0.875rem; color: var(--t2); letter-spacing: -0.02em; overflow-wrap: anywhere; margin: 0; }
 .rc-when { font-size: var(--fs-caption); color: var(--t3); margin: 0.25rem 0 0; }
 .rc-go {
