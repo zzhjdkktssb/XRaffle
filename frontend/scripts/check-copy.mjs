@@ -113,7 +113,16 @@ const sentences = [
   "An estimate from Grok, not a live price and not a market quote. You confirm or change the value before anything is staked. The winner receives that staked stablecoin equivalent.",
   "Grok reads your sentence on our server; the API key stays there and never reaches this page. If it fails, fixed rules in this browser take over. Example estimates are not live prices or market quotes.",
   "Grok did not answer, so this browser parsed your sentence with fixed rules. Example estimates are not live prices or market quotes.",
-  "Grok parser"
+  "Grok parser",
+  // One-sentence stake flow. Older button sentences stay in the source.
+  "Stake & create",
+  "1/2 Approving the stake token",
+  "2/2 Creating and staking",
+  "Confirming the batch in your wallet",
+  "Paste an x.com or twitter.com status link, or the post ID.",
+  "Stake did not finish. Try again. An approval that already went through is skipped.",
+  "One confirmation when your wallet can batch both calls. Otherwise it approves, then creates and stakes.",
+  "Giveaway an iPhone 18 Pro, 3 winners, draw next Friday 8pm"
 ]
 
 function files(dir) {

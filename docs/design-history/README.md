@@ -4,46 +4,97 @@ The project owner has no coding background and redesigns the UI over time with G
 
 ## v3.2 Optional Grok parser (December 2026)
 
-The one-sentence create page still reads the sentence in the browser when `VITE_PARSER_API_URL` is unset. The chip says Local parser, and the line under the sentence says no request is sent. When that URL is set, the same page shows a Grok parser chip and asks the server. If the server answers, the confirm card says Grok read it. If the server returns an error or does not answer before the page gives up, the card falls back to the local rules and says Grok was unavailable.
+The create page opens on one English sentence and one primary button, Stake & create. The example in the box and on the Try row is “Giveaway an iPhone 18 Pro, 3 winners, draw next Friday 8pm”. Chinese sentences still parse. They stay in the source and are not shown as the default.
 
-Every shot below uses the sentence 抽一台 iPhone 18 Pro，3 个人中奖，下周五晚上 8 点开奖, with the wallet disconnected. The Grok shots talk to a local stand-in for `POST /api/parse-raffle`, not to xAI. That stand-in returns an example estimate of 1200, so the stake is 3600 mUSDC. The local rules use the built-in table: 1199, stake 3597 mUSDC. The HTTP 500 shot and the timeout shot are the same picture: both end on the local-parser card with the unavailable line. While the request is in flight, Continue is disabled and grey. At 1440px and at 390px the page does not scroll sideways, and the Chinese sentence and the English labels sit on separate lines where the column is narrow.
+With the parser URL unset, the chip says Local parser. The built-in table prices an iPhone 18 Pro at 1199, so three winners stake 3597 mUSDC, and next Friday 8pm is Dec 11, 2026 at 20:00. With the URL set, the same sentence is sent to the server. The shots below use a local stand-in, not xAI. That stand-in returns an example estimate of 1200, so the stake is 3600 mUSDC and the chip says Grok parser. If the server fails, the page still falls back to the local rules.
+
+Highlighted words are light text on a mint wash, including after the highlight animation finishes. Each number sits in an 18 by 18 mint circle. The digit’s ink is centered in that circle on desktop and at 390px.
+
+The X post field sits above the button. A full x.com or twitter.com status link is reduced to the numeric id the contract stores. The estimate stays editable and is labeled as an example to confirm. Fill manually and Advanced settings stay available and start collapsed. The contract calls are unchanged: approve the stake token for the lottery, then createAndStake (or createLottery if the collapsed option to stake later is on). When the wallet can batch both calls, one confirmation covers them. Otherwise the same click approves, then creates, and skips the approval when the allowance is already enough. The step shots use a development-only preview so the page can show those states without a wallet. A production build ignores that preview.
+
+At 1440px and at 390px the page does not scroll sideways.
 
 ### Desktop
 
 <table>
   <tr>
+    <th>Empty sentence</th>
     <th>Local parser</th>
-    <th>Waiting on the server</th>
     <th>Grok parser</th>
   </tr>
   <tr>
-    <td valign="top"><img src="v3.2/local-iphone-desktop.png" alt="Desktop confirm card after the iPhone sentence with the parser URL unset: Local parser chip, example estimate 1199, stake 3597 mUSDC, draw Dec 18 20:00"></td>
-    <td valign="top"><img src="v3.2/grok-loading-desktop.png" alt="Desktop sentence box while the parser request is in flight: Grok parser chip, grey disabled Continue button, the iPhone sentence still in the box"></td>
-    <td valign="top"><img src="v3.2/grok-iphone-desktop.png" alt="Desktop confirm card from the Grok parser: Grok parser chip, example estimate 1200, stake 3600 mUSDC, draw Dec 18 20:00"></td>
+    <td valign="top"><img src="v3.2/local-prompt-desktop.png" alt="Desktop create page with the English example sentence, local parser chip, and Continue"></td>
+    <td valign="top"><img src="v3.2/local-english-desktop.png" alt="Desktop confirm card, local parser, estimate 1199, stake 3597 mUSDC, draw Dec 11 20:00, Stake and create"></td>
+    <td valign="top"><img src="v3.2/grok-english-desktop.png" alt="Desktop confirm card, Grok parser, estimate 1200, stake 3600 mUSDC, draw Dec 11 20:00, Stake and create"></td>
+  </tr>
+</table>
+
+### Badges
+
+Zoomed sentence highlights and field cards. Desktop is 1440px. The phone crops are 390px wide.
+
+<table>
+  <tr>
+    <th>Sentence, desktop</th>
+    <th>Sentence, 390px</th>
+  </tr>
+  <tr>
+    <td valign="top"><img src="v3.2/badge-sentence-desktop.png" alt="Zoomed English sentence with light text on mint highlights and centered numbers 1, 2, and 3"></td>
+    <td valign="top"><img src="v3.2/badge-sentence-mobile.png" alt="Zoomed English sentence at 390px with the same light highlights and centered numbers"></td>
   </tr>
 </table>
 
 <table>
   <tr>
-    <th>Server returned 500</th>
-    <th>Server did not answer in time</th>
+    <th>Field cards, desktop</th>
+    <th>Field cards, 390px</th>
   </tr>
   <tr>
-    <td valign="top"><img src="v3.2/grok-fallback-500-desktop.png" alt="Desktop confirm card after the parser endpoint returned HTTP 500: Local parser chip, the line Grok was unavailable, example estimate 1199, stake 3597 mUSDC"></td>
-    <td valign="top"><img src="v3.2/grok-fallback-timeout-desktop.png" alt="Desktop confirm card after the parser endpoint did not answer before the page timed out: same local fallback, estimate 1199, stake 3597 mUSDC"></td>
+    <td valign="top"><img src="v3.2/badge-fields-desktop.png" alt="Zoomed prize, winners, per winner, draw time, and stake cards with centered mint numbers"></td>
+    <td valign="top"><img src="v3.2/badge-fields-mobile.png" alt="Zoomed field cards at 390px with centered mint numbers"></td>
+  </tr>
+</table>
+
+### One button
+
+Idle is the live page with a post id filled in. The 1/2, 2/2, batch, and success shots are the development preview of that same card.
+
+<table>
+  <tr>
+    <th>Idle</th>
+    <th>1/2 Approve</th>
+    <th>2/2 Create and stake</th>
+  </tr>
+  <tr>
+    <td valign="top"><img src="v3.2/stake-idle.png" alt="Stake summary with a white Stake and create button and the extracted post id"></td>
+    <td valign="top"><img src="v3.2/stake-step1.png" alt="Same card on step 1 of 2, approving the stake token, button grey"></td>
+    <td valign="top"><img src="v3.2/stake-step2.png" alt="Same card on step 2 of 2, creating and staking"></td>
+  </tr>
+</table>
+
+<table>
+  <tr>
+    <th>Batched confirmation</th>
+    <th>Published and staked</th>
+  </tr>
+  <tr>
+    <td valign="top"><img src="v3.2/stake-batch.png" alt="Same card while the wallet confirms the batched approve and create"></td>
+    <td valign="top"><img src="v3.2/stake-success.png" alt="Published and staked page with the post draft and the staked lifecycle step"></td>
   </tr>
 </table>
 
 ### Mobile
 
-The phone shot is 390px wide, after a successful Grok parse.
+Both phone shots are 390px wide, after the English sentence, with the post id filled in.
 
 <table>
   <tr>
+    <th>Local parser</th>
     <th>Grok parser</th>
   </tr>
   <tr>
-    <td valign="top"><img src="v3.2/grok-iphone-mobile.png" alt="Phone confirm card, 390 pixels wide, Grok parser chip, example estimate 1200, stake 3600 mUSDC, Chinese sentence wrapped inside the card"></td>
+    <td valign="top"><img src="v3.2/local-english-mobile.png" alt="Phone confirm page, local parser, estimate 1199, stake 3597 mUSDC"></td>
+    <td valign="top"><img src="v3.2/grok-english-mobile.png" alt="Phone confirm page, Grok parser, estimate 1200, stake 3600 mUSDC"></td>
   </tr>
 </table>
 

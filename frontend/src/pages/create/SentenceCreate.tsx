@@ -17,6 +17,7 @@ import {
   formatGrouped,
   manualSeedFrom,
   parseAmount,
+  postIdFromInput,
   timeZoneLabel,
   withEdit,
   type CreateFormState,
@@ -25,14 +26,22 @@ import {
 import { buildPostDraft } from "@/lib/postDraft.ts"
 import { parseRaffleSentence, SAMPLE_SENTENCES, type DraftField, type RaffleSentenceDraft, type SentenceSpan } from "@/lib/parseRaffleSentence.ts"
 import { parseRaffleSentenceAuto, parserApiUrl } from "@/lib/parseRaffleRemote.ts"
-import { useCreateLottery, useStakeToken } from "@/pages/create/useCreateLottery.ts"
+import { useCreateLottery, useStakeToken, type CreateStep } from "@/pages/create/useCreateLottery.ts"
 
 const EXAMPLES = [
-  { text: SAMPLE_SENTENCES.iphone, lang: "zh-CN" },
-  { text: SAMPLE_SENTENCES.usdt, lang: "zh-CN" },
+  { text: SAMPLE_SENTENCES.englishPhone, lang: "en" },
   { text: SAMPLE_SENTENCES.english, lang: "en" },
   { text: SAMPLE_SENTENCES.ps5, lang: "en" },
 ] as const
+
+type PreviewStep = "approve" | "create" | "batch" | "done"
+
+function readPreview(): PreviewStep | null {
+  if (!import.meta.env.DEV || typeof window === "undefined") return null
+  const value = new URLSearchParams(window.location.search).get("preview")
+  if (value === "approve" || value === "create" || value === "batch" || value === "done") return value
+  return null
+}
 
 const FIELD_NO: Record<DraftField, number> = { prize: 1, winners: 2, draw: 3, stake: 4, per: 5 }
 const STEP_LABELS = ["Reading", "Matching fields", "Preparing summary"]
@@ -55,17 +64,23 @@ function formatDraw(drawText: string): string {
 
 function readSample(): { text: string; form: CreateFormState } | null {
   if (typeof window === "undefined") return null
-  const key = new URLSearchParams(window.location.search).get("sample")
+  const params = new URLSearchParams(window.location.search)
+  const key = params.get("sample")
   if (!key || !(key in SAMPLE_SENTENCES)) return null
   const text = SAMPLE_SENTENCES[key as keyof typeof SAMPLE_SENTENCES]
-  return { text, form: applyParsed(null, parseRaffleSentence(text), appConfig.stakeToken) }
+  const form = applyParsed(null, parseRaffleSentence(text), appConfig.stakeToken)
+  const post = params.get("post")
+  if (post) form.postId = postIdFromInput(post)
+  return { text, form }
 }
 
 export function SentenceCreate({ onManual }: { onManual: (seed: ManualSeed | null) => void }) {
   const reduced = useReducedMotion()
-  const { submit, busy, error, hash, isConnected } = useCreateLottery()
+  const { submit, busy, step, error, hash, isConnected } = useCreateLottery()
   const [sample] = useState(() => readSample())
-  const [phase, setPhase] = useState<"prompt" | "parsing" | "ready" | "done">(sample ? "ready" : "prompt")
+  const [preview] = useState(() => readPreview())
+  const visualStep: CreateStep = preview === "approve" || preview === "create" || preview === "batch" ? preview : step
+  const [phase, setPhase] = useState<"prompt" | "parsing" | "ready" | "done">(preview === "done" && sample ? "done" : sample ? "ready" : "prompt")
   const [sentence, setSentence] = useState(sample?.text ?? "")
   const [form, setForm] = useState<CreateFormState | null>(sample?.form ?? null)
   const [steps, setSteps] = useState(sample ? 3 : 0)
@@ -206,8 +221,7 @@ export function SentenceCreate({ onManual }: { onManual: (seed: ManualSeed | nul
   function focusFirstGap() {
     if (!form || !issues) return
     if (!issues.postOk) {
-      if (advRef.current) advRef.current.open = true
-      window.setTimeout(() => document.getElementById("aPost")?.focus(), 0)
+      document.getElementById("aPost")?.focus()
       return
     }
     const order = ["prize", "winners", "per", "draw", "stake"] as const
@@ -621,26 +635,6 @@ export function SentenceCreate({ onManual }: { onManual: (seed: ManualSeed | nul
                   </summary>
                   <div className="disc-body form">
                     <DraftBlock text={preDraft} lang={form.locale === "zh" ? "zh-CN" : "en"} headingId="preDraftT" />
-                    <div className="field" data-missing={issues.postOk ? "false" : "true"}>
-                      <div className="label-row">
-                        <Label htmlFor="aPost">X post ID</Label>
-                        <InfoTip label="About the post ID" text="The post ID is stored on chain only and must be 1 to 19 digits. This page never requests X with it." />
-                      </div>
-                      <Input
-                        id="aPost"
-                        value={form.postId}
-                        onChange={(event) => setForm({ ...form, postId: event.target.value })}
-                        placeholder="e.g. 1234567890123456789"
-                        inputMode="numeric"
-                        autoComplete="off"
-                        maxLength={19}
-                        aria-invalid={!issues.postOk}
-                        aria-describedby={!issues.postOk ? "miss-post" : undefined}
-                      />
-                      <span className="miss" id="miss-post">
-                        Post ID must be 1 to 19 digits.
-                      </span>
-                    </div>
                     <div className="field-row">
                       <div className="field">
                         <Label htmlFor="aPrize">Stated prize{symbol ? ` (${symbol})` : ""}</Label>
@@ -703,6 +697,7 @@ export function SentenceCreate({ onManual }: { onManual: (seed: ManualSeed | nul
                     </div>
                     <LearnMore>
                       <p>You can create only, or approve and call createAndStake in one flow to lock the prize immediately. Unstaked raffles stay in “Created”.</p>
+                      <p>Your wallet asks twice: first to approve the stake token, then to create and stake. Nothing is transferred until you confirm both.</p>
                     </LearnMore>
                   </div>
                 </details>
@@ -740,28 +735,69 @@ export function SentenceCreate({ onManual }: { onManual: (seed: ManualSeed | nul
                   </li>
                 </ol>
               </div>
+              <div className="field" data-missing={issues.postOk ? "false" : "true"}>
+                <div className="label-row">
+                  <Label htmlFor="aPost">X post ID</Label>
+                  <InfoTip label="About the post ID" text="The post ID is stored on chain only and must be 1 to 19 digits. This page never requests X with it." />
+                </div>
+                <Input
+                  id="aPost"
+                  value={form.postId}
+                  onChange={(event) => setForm({ ...form, postId: postIdFromInput(event.target.value) })}
+                  placeholder="https://x.com/you/status/1234567890"
+                  autoComplete="off"
+                  spellCheck={false}
+                  aria-invalid={!issues.postOk}
+                  aria-describedby={!issues.postOk ? "miss-post postHint" : "postHint"}
+                />
+                <p className="hint" id="postHint">
+                  Paste an x.com or twitter.com status link, or the post ID.
+                </p>
+                <span className="miss" id="miss-post">
+                  Post ID must be 1 to 19 digits.
+                </span>
+              </div>
               <p id="why" className="why" role="status">
                 {needs.length ? `Needs: ${needs.join(", ")}` : ""}
               </p>
               {decimals === undefined ? <p className="hint">Reading decimals() and symbol(). Creation is blocked until they load.</p> : null}
+              {error && visualStep === "idle" ? (
+                <p className="hint" role="status">
+                  Stake did not finish. Try again. An approval that already went through is skipped.
+                </p>
+              ) : null}
+              {form.stakeNow && (visualStep === "approve" || visualStep === "create") ? (
+                <ol className="stake-steps" aria-live="polite">
+                  <li data-state={visualStep === "approve" ? "now" : "done"}>1/2 Approving the stake token</li>
+                  <li data-state={visualStep === "create" ? "now" : "wait"}>2/2 Creating and staking</li>
+                </ol>
+              ) : null}
+              {visualStep === "batch" ? (
+                <p className="stake-steps batch" aria-live="polite">
+                  Confirming the batch in your wallet
+                </p>
+              ) : null}
               <button
                 id="signBtn"
                 className="btn btn-primary btn-lg btn-block"
                 type="button"
-                disabled={hardStop}
-                aria-disabled={publishDisabled ? "true" : "false"}
+                disabled={hardStop || visualStep !== "idle"}
+                aria-busy={visualStep !== "idle"}
+                aria-disabled={publishDisabled || visualStep !== "idle" ? "true" : "false"}
                 aria-describedby={needs.length ? "why signNote" : "signNote"}
                 onClick={() => void onPublish()}
               >
                 <IconWallet />
-                <span>{busy ? "Waiting for wallet and on-chain confirmation…" : form.stakeNow ? "Approve, create, and stake" : "Create only, stake later"}</span>
+                <span>{actionLabel(visualStep, form.stakeNow)}</span>
               </button>
               <p className="own" id="signNote">
                 <IconShield />
                 <span>
-                  {form.stakeNow
-                    ? "Your wallet asks twice: first to approve the stake token, then to create and stake. Nothing is transferred until you confirm both."
-                    : "Your wallet asks once to create the raffle. The prize stays unstaked until you stake later."}
+                  {visualStep !== "idle"
+                    ? "Waiting for wallet and on-chain confirmation…"
+                    : form.stakeNow
+                      ? "One confirmation when your wallet can batch both calls. Otherwise it approves, then creates and stakes."
+                      : "Your wallet asks once to create the raffle. The prize stays unstaked until you stake later."}
                 </span>
               </p>
               <TxNotice hash={hash} error={error} pending={busy} />
@@ -771,6 +807,14 @@ export function SentenceCreate({ onManual }: { onManual: (seed: ManualSeed | nul
       </section>
     </div>
   )
+}
+
+function actionLabel(current: CreateStep, stakeNow: boolean): string {
+  if (current === "approve") return "1/2 Approving the stake token"
+  if (current === "batch") return "Confirming the batch in your wallet"
+  if (current === "create" && stakeNow) return "2/2 Creating and staking"
+  if (current === "create") return "Waiting for wallet and on-chain confirmation…"
+  return stakeNow ? "Stake & create" : "Create only, stake later"
 }
 
 type ParserNote = "local" | "grok" | "fallback"
@@ -861,7 +905,7 @@ function FieldChip({
     >
       <label className="fl" htmlFor={htmlFor}>
         <span className="n" aria-hidden="true">
-          {n}
+          <span>{n}</span>
         </span>
         {label}
       </label>
@@ -908,6 +952,9 @@ function SentenceLine({
         style={{ ["--k" as string]: k }}
       >
         {text.slice(span.start, span.end)}
+        <span className={number.length > 1 ? "mk-n wide" : "mk-n"} aria-hidden="true">
+          <span>{number}</span>
+        </span>
       </mark>,
     )
     k += 1

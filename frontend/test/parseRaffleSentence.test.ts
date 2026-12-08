@@ -1,6 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { applyParsed, fieldIssues, formFromDraft, withEdit } from "../src/lib/createFields.ts"
+import { approveCall, createCall } from "../src/lib/createCalls.ts"
+import { applyParsed, fieldIssues, formFromDraft, postIdFromInput, withEdit } from "../src/lib/createFields.ts"
 import { parseRaffleSentence, SAMPLE_SENTENCES } from "../src/lib/parseRaffleSentence.ts"
 import { buildPostDraft } from "../src/lib/postDraft.ts"
 
@@ -31,6 +32,45 @@ test("iPhone sentence: three winners, Dec 20 20:00, example estimate times winne
   assert.deepEqual(slice(SAMPLE_SENTENCES.iphone, "prize"), ["iPhone 18 Pro"])
   assert.deepEqual(slice(SAMPLE_SENTENCES.iphone, "winners"), ["3 个人"])
   assert.deepEqual(slice(SAMPLE_SENTENCES.iphone, "draw"), ["12 月 20 号"])
+})
+
+test("English iPhone sentence is the default example and still uses the local table", () => {
+  const text = SAMPLE_SENTENCES.englishPhone
+  const draft = parseRaffleSentence(text, now)
+  assert.equal(draft.locale, "en")
+  assert.equal(draft.prizeLabel, "iPhone 18 Pro")
+  assert.equal(draft.winners, 3)
+  assert.equal(draft.exampleEstimate, 1199)
+  assert.equal(draft.stake, 3597)
+  assert.equal(draft.draw?.getDate(), 11)
+  assert.equal(draft.draw?.getHours(), 20)
+  assert.deepEqual(slice(text, "winners"), ["3 winners"])
+  assert.ok(slice(text, "draw").includes("next Friday"))
+  assert.ok(slice(text, "draw").includes("8pm"))
+})
+
+test("a status URL or a bare id both become the post id the contract stores", () => {
+  assert.equal(postIdFromInput("https://x.com/alice/status/1234567890123456789?s=20"), "1234567890123456789")
+  assert.equal(postIdFromInput("https://twitter.com/alice/status/42"), "42")
+  assert.equal(postIdFromInput("https://mobile.twitter.com/i/web/status/99"), "99")
+  assert.equal(postIdFromInput(" 12345 "), "12345")
+  assert.equal(postIdFromInput("not a post"), "not a post")
+})
+
+test("create calls keep approve and createAndStake arguments", () => {
+  const lottery = "0x46C04AfDCbae97645B56Cf71EC71aa7E8b20fAa1" as const
+  const stake = token as `0x${string}`
+  const prize = 3597n * 1_000_000n
+  const unix = 1_765_000_000n
+  const approve = approveCall(stake, lottery, prize)
+  const created = createCall(true, lottery, "123", prize, stake, unix, 3n)
+  const later = createCall(false, lottery, "123", prize, stake, unix, 3n)
+  assert.equal(approve.functionName, "approve")
+  assert.deepEqual(approve.args, [lottery, prize])
+  assert.equal(created.functionName, "createAndStake")
+  assert.deepEqual(created.args, ["123", prize, stake, unix, 3n])
+  assert.equal(later.functionName, "createLottery")
+  assert.deepEqual(later.args, ["123", prize, stake, unix, 3n])
 })
 
 test("USDT sentence maps the amount onto stake units and 下周五 onto the following Friday", () => {

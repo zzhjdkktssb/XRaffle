@@ -165,6 +165,16 @@ export function withEdit(state: CreateFormState, field: EditField, raw: string):
   return next
 }
 
+const STATUS_URL = /(?:https?:\/\/)?(?:www\.)?(?:mobile\.)?(?:x\.com|twitter\.com)\/[^\s?#]*status\/(\d{1,19})\b/i
+
+/** A bare 1–19 digit id, or the id taken from an x.com / twitter.com status URL. */
+export function postIdFromInput(raw: string): string {
+  const text = raw.trim()
+  const url = STATUS_URL.exec(text)
+  if (url) return url[1]
+  return text
+}
+
 export function fieldIssues(state: CreateFormState, now = Date.now()) {
   const winners = Number.parseInt(state.winnersText, 10)
   const stake = parseAmount(state.stakeText)
