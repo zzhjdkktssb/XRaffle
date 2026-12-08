@@ -8,6 +8,7 @@
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "check:copy": "node scripts/check-copy.mjs",
+    "test:parser": "node --experimental-strip-types --test test/parseRaffleSentence.test.ts",
     "preview": "vite preview"
   },
   "dependencies": {

@@ -8,6 +8,7 @@ import App from "./App.tsx"
 import { queryClient, wagmiConfig } from "./wagmi.ts"
 import "./index.css"
 import "./v3.css"
+import "./oneline.css"
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

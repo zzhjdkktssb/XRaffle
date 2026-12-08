@@ -129,3 +129,38 @@ export function IconPeople(props: SVGProps<SVGSVGElement>) {
     </svg>
   )
 }
+
+export function IconQuote(props: SVGProps<SVGSVGElement>) {
+  return (
+    <Svg width="20" height="20" {...props}>
+      <path d="M4 5.5h12M4 10h8M4 14.5h5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+    </Svg>
+  )
+}
+
+export function IconPen(props: SVGProps<SVGSVGElement>) {
+  return (
+    <Svg {...props}>
+      <path d="m12.5 4.5 3 3L7 16H4v-3l8.5-8.5Z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
+    </Svg>
+  )
+}
+
+export function IconWallet(props: SVGProps<SVGSVGElement>) {
+  return (
+    <Svg width="18" height="18" {...props}>
+      <rect x="3" y="5" width="14" height="11" rx="2.5" stroke="currentColor" strokeWidth="1.5" />
+      <path d="M3 8h14M13 12h1.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+    </Svg>
+  )
+}
+
+export function IconSliders(props: SVGProps<SVGSVGElement>) {
+  return (
+    <Svg width="18" height="18" {...props}>
+      <path d="M3.5 6h6M13.5 6h3M3.5 14h3M10.5 14h6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+      <circle cx="11.5" cy="6" r="2" stroke="currentColor" strokeWidth="1.5" />
+      <circle cx="8.5" cy="14" r="2" stroke="currentColor" strokeWidth="1.5" />
+    </Svg>
+  )
+}
