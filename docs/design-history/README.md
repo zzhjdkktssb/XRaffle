@@ -2,6 +2,51 @@
 
 The project owner has no coding background and redesigns the UI over time with Grok. Each version is kept here.
 
+## v3.2 Optional Grok parser (December 2026)
+
+The one-sentence create page still reads the sentence in the browser when `VITE_PARSER_API_URL` is unset. The chip says Local parser, and the line under the sentence says no request is sent. When that URL is set, the same page shows a Grok parser chip and asks the server. If the server answers, the confirm card says Grok read it. If the server returns an error or does not answer before the page gives up, the card falls back to the local rules and says Grok was unavailable.
+
+Every shot below uses the sentence 抽一台 iPhone 18 Pro，3 个人中奖，下周五晚上 8 点开奖, with the wallet disconnected. The Grok shots talk to a local stand-in for `POST /api/parse-raffle`, not to xAI. That stand-in returns an example estimate of 1200, so the stake is 3600 mUSDC. The local rules use the built-in table: 1199, stake 3597 mUSDC. The HTTP 500 shot and the timeout shot are the same picture: both end on the local-parser card with the unavailable line. While the request is in flight, Continue is disabled and grey. At 1440px and at 390px the page does not scroll sideways, and the Chinese sentence and the English labels sit on separate lines where the column is narrow.
+
+### Desktop
+
+<table>
+  <tr>
+    <th>Local parser</th>
+    <th>Waiting on the server</th>
+    <th>Grok parser</th>
+  </tr>
+  <tr>
+    <td valign="top"><img src="v3.2/local-iphone-desktop.png" alt="Desktop confirm card after the iPhone sentence with the parser URL unset: Local parser chip, example estimate 1199, stake 3597 mUSDC, draw Dec 18 20:00"></td>
+    <td valign="top"><img src="v3.2/grok-loading-desktop.png" alt="Desktop sentence box while the parser request is in flight: Grok parser chip, grey disabled Continue button, the iPhone sentence still in the box"></td>
+    <td valign="top"><img src="v3.2/grok-iphone-desktop.png" alt="Desktop confirm card from the Grok parser: Grok parser chip, example estimate 1200, stake 3600 mUSDC, draw Dec 18 20:00"></td>
+  </tr>
+</table>
+
+<table>
+  <tr>
+    <th>Server returned 500</th>
+    <th>Server did not answer in time</th>
+  </tr>
+  <tr>
+    <td valign="top"><img src="v3.2/grok-fallback-500-desktop.png" alt="Desktop confirm card after the parser endpoint returned HTTP 500: Local parser chip, the line Grok was unavailable, example estimate 1199, stake 3597 mUSDC"></td>
+    <td valign="top"><img src="v3.2/grok-fallback-timeout-desktop.png" alt="Desktop confirm card after the parser endpoint did not answer before the page timed out: same local fallback, estimate 1199, stake 3597 mUSDC"></td>
+  </tr>
+</table>
+
+### Mobile
+
+The phone shot is 390px wide, after a successful Grok parse.
+
+<table>
+  <tr>
+    <th>Grok parser</th>
+  </tr>
+  <tr>
+    <td valign="top"><img src="v3.2/grok-iphone-mobile.png" alt="Phone confirm card, 390 pixels wide, Grok parser chip, example estimate 1200, stake 3600 mUSDC, Chinese sentence wrapped inside the card"></td>
+  </tr>
+</table>
+
 ## v3.1 One-sentence create (December 2026)
 
 `/create` opens on a sentence box. A local parser reads Chinese and English in the browser and fills a confirm card: prize, winners, per-winner amount, draw time, and stake. Highlighted words stay linked to those chips. A missing field is marked and blocks publish. Advanced settings stays collapsed and holds every field from the previous create form, including the X post ID the contract stores. USDT or USDC in a sentence maps to the whitelisted stake token already used on this page (mUSDC on Base Sepolia). A physical prize is paid as the staked stablecoin equivalent of an example estimate the organizer confirms. The page does not ship an item and does not present that estimate as a live price. Publish uses the existing approve, then create-and-stake, calls, so the wallet confirms twice. After the contract confirms, the page shows the lifecycle and a post draft to copy. Fill manually still opens the previous form.

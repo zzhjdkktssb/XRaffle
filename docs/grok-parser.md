@@ -73,7 +73,7 @@ npm run dev                            # Vite proxies /api to the endpoint
 
 ## Privacy and cost
 
-Each parse sends the typed sentence to your server and on to xAI. Do not promise users that it stays in the browser when this is on. In a live test with the default model a parse used about 1,100 prompt tokens and 100 completion tokens, about $0.0008 at the published price ($1.25 per million input, $0.20 cached, $2.50 per million output at the time of testing); check docs.x.ai for current prices.
+Each parse sends the typed sentence to your server and on to xAI. Do not promise users that it stays in the browser when this is on. In a live test with the default model a parse used about 1,100 prompt tokens and 100 completion tokens, about $0.0008 at the published price ($1.25 per million input, $0.20 cached, $2.50 per million output at the time of testing); check docs.x.ai for current prices. That run is written up in [grok-parser-live-test.md](grok-parser-live-test.md). The file has no API key.
 
 ## Replacing or removing it
 
