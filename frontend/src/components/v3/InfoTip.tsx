@@ -91,8 +91,8 @@ export function InfoTip({
         ref={btnRef}
         type="button"
         className={className}
-        aria-controls={id}
         aria-expanded={open}
+        aria-controls={open ? id : undefined}
         aria-describedby={id}
         aria-label={label}
         onPointerEnter={(event) => {
@@ -120,12 +120,18 @@ export function InfoTip({
       >
         {children ?? <IconInfo />}
       </button>
-      {createPortal(
-        <span ref={tipRef} className="tip" id={id} role="tooltip" data-open={open ? "true" : "false"}>
-          {text}
-        </span>,
-        document.body,
-      )}
+      {open
+        ? createPortal(
+            <span ref={tipRef} className="tip" id={id} role="tooltip" data-open="true">
+              {text}
+            </span>,
+            document.getElementById("main") ?? document.body,
+          )
+        : (
+            <span className="tip" id={id} role="tooltip" data-open="false">
+              {text}
+            </span>
+          )}
     </>
   )
 }

@@ -2,6 +2,42 @@
 
 The project owner has no coding background and redesigns the UI over time with Grok. Each version is kept here.
 
+## v3.1 One-sentence create (December 2026)
+
+`/create` opens on a sentence box. A local parser reads Chinese and English in the browser and fills a confirm card: prize, winners, per-winner amount, draw time, and stake. Highlighted words stay linked to those chips. A missing field is marked and blocks publish. Advanced settings stays collapsed and holds every field from the previous create form, including the X post ID the contract stores. USDT or USDC in a sentence maps to the whitelisted stake token already used on this page (mUSDC on Base Sepolia). A physical prize is paid as the staked stablecoin equivalent of an example estimate the organizer confirms. The page does not ship an item and does not present that estimate as a live price. Publish uses the existing approve, then create-and-stake, calls, so the wallet confirms twice. After the contract confirms, the page shows the lifecycle and a post draft to copy. Fill manually still opens the previous form.
+
+These shots are the running create page with the wallet disconnected. The iPhone and USDT cards use sample sentences so the parsed draft is visible without a signature.
+
+### Desktop
+
+<table>
+  <tr>
+    <th>Empty sentence</th>
+    <th>iPhone confirm</th>
+    <th>USDT, advanced open</th>
+  </tr>
+  <tr>
+    <td valign="top"><img src="v3.1/create-empty-desktop.png" alt="Desktop create page with an empty sentence box, local parser label, and example sentences"></td>
+    <td valign="top"><img src="v3.1/create-iphone-desktop.png" alt="Desktop confirm card for an iPhone sentence: 3 winners, example estimate 1199 mUSDC, stake 3597 mUSDC, draw on Dec 20"></td>
+    <td valign="top"><img src="v3.1/create-usdt-advanced-desktop.png" alt="Desktop confirm card for 10000 USDT split across 10 winners, advanced settings open with the mUSDC stake token and post ID field"></td>
+  </tr>
+</table>
+
+### Mobile
+
+<table>
+  <tr>
+    <th>Empty sentence</th>
+    <th>iPhone confirm</th>
+    <th>USDT, advanced open</th>
+  </tr>
+  <tr>
+    <td valign="top"><img src="v3.1/create-empty-mobile.png" alt="Phone create page with the sentence box, local parser label, and example sentences"></td>
+    <td valign="top"><img src="v3.1/create-iphone-mobile.png" alt="Phone confirm card for the iPhone sentence, stake 3597 mUSDC, post ID still needed"></td>
+    <td valign="top"><img src="v3.1/create-usdt-advanced-mobile.png" alt="Phone confirm card for the USDT sentence with advanced settings open"></td>
+  </tr>
+</table>
+
 ## v3 Motion-first (December 2026)
 
 Shipped in [pull request #10](https://github.com/zzhjdkktssb/XRaffle/pull/10). The page leads with a short line and an animated story: the prize is locked, Chainlink VRF draws a winner, and the winner claims. Longer sentences from the previous UI stay on the page, inside info popovers, Learn more, collapsible panels, and the footer. Mint (`#6ee7b7`) marks locked and verified states. Primary buttons stay white.

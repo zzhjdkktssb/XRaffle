@@ -70,8 +70,8 @@ export function Layout({ children }: { children: ReactNode }) {
           <WalletButton />
         </div>
       </header>
-      <div className="container">
-        <div className="trust-row" role="list" aria-label="Important notices">
+      <section className="container" aria-label="Important notices">
+        <div className="trust-row" role="list">
           {NOTICES.map((notice) => (
             <span role="listitem" key={notice.label}>
               <InfoTip className="tchip" label={notice.label} text={notice.text}>
@@ -81,7 +81,7 @@ export function Layout({ children }: { children: ReactNode }) {
             </span>
           ))}
         </div>
-      </div>
+      </section>
       {wrongChain ? (
         <div className="container" style={{ paddingTop: "1rem" }}>
           <Alert>
