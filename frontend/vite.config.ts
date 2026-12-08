@@ -14,5 +14,7 @@ export default defineConfig({
     host: "0.0.0.0",
     port: 43127,
     strictPort: true,
+    // Local dev: run `XAI_API_KEY=... npm run api` and set VITE_PARSER_API_URL=/api/parse-raffle in .env.local.
+    proxy: { "/api": "http://127.0.0.1:8787" },
   },
 })

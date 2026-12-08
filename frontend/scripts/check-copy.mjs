@@ -105,7 +105,15 @@ const sentences = [
   " · unverified",
   " · Not staked yet",
   "Contract paused",
-  "Not staked yet"
+  "Not staked yet",
+  // Added with the optional Grok parser. The local-parser sentences above stay as they were.
+  "Your sentence is sent to our server for Grok to read. If that fails, this browser reads it.",
+  "Read by Grok on our server. Check every field.",
+  "Grok was unavailable. This browser read it.",
+  "An estimate from Grok, not a live price and not a market quote. You confirm or change the value before anything is staked. The winner receives that staked stablecoin equivalent.",
+  "Grok reads your sentence on our server; the API key stays there and never reaches this page. If it fails, fixed rules in this browser take over. Example estimates are not live prices or market quotes.",
+  "Grok did not answer, so this browser parsed your sentence with fixed rules. Example estimates are not live prices or market quotes.",
+  "Grok parser"
 ]
 
 function files(dir) {

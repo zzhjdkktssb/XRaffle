@@ -109,6 +109,10 @@ Local `.env` needs `BACKEND_PRIVATE_KEY` and `LOTTERY_ADDRESS` (current contract
 
 To walk through everything locally without X credentials or testnet ETH: from the root run `npm run local:frontend` (starts a local node and writes `frontend/.env.local`), then `npm run frontend:dev`. After staking you can run `npm run local:demo`.
 
+### Optional: Grok parser for one-sentence creation
+
+The create page parses the sentence with local rules in the browser by default. To let Grok read it instead, run the small server endpoint in `frontend/` (`npm run api`, or the Vercel-style function in `frontend/api/`) with `XAI_API_KEY` set **on the server only** (never a `VITE_` variable), then set `VITE_PARSER_API_URL=/api/parse-raffle` for the frontend build. Any failure falls back to the local rules. The key must stay server-side; see [docs/grok-parser.md](docs/grok-parser.md) for deploy options, limits and privacy notes.
+
 ## Project status and disclaimer
 
 - This is a testnet prototype for trial and review. It has not had a third-party security audit. An old internal note about an earlier design is not in this repository. It was not a description of the current contracts and it was not an audit.

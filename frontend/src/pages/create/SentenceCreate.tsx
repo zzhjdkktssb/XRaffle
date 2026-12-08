@@ -23,7 +23,8 @@ import {
   type ManualSeed,
 } from "@/lib/createFields.ts"
 import { buildPostDraft } from "@/lib/postDraft.ts"
-import { parseRaffleSentence, SAMPLE_SENTENCES, type DraftField, type SentenceSpan } from "@/lib/parseRaffleSentence.ts"
+import { parseRaffleSentence, SAMPLE_SENTENCES, type DraftField, type RaffleSentenceDraft, type SentenceSpan } from "@/lib/parseRaffleSentence.ts"
+import { parseRaffleSentenceAuto, parserApiUrl } from "@/lib/parseRaffleRemote.ts"
 import { useCreateLottery, useStakeToken } from "@/pages/create/useCreateLottery.ts"
 
 const EXAMPLES = [
@@ -72,6 +73,9 @@ export function SentenceCreate({ onManual }: { onManual: (seed: ManualSeed | nul
   const [hot, setHot] = useState<DraftField | null>(null)
   const [phI, setPhI] = useState(0)
   const [shake, setShake] = useState(false)
+  const remoteOn = Boolean(parserApiUrl())
+  const [waiting, setWaiting] = useState(false)
+  const [parserNote, setParserNote] = useState<ParserNote>("local")
   const [shownStake, setShownStake] = useState(0)
   const [result, setResult] = useState<{ hash: `0x${string}`; createdId?: bigint } | null>(null)
   const shownRef = useRef(0)
@@ -166,7 +170,21 @@ export function SentenceCreate({ onManual }: { onManual: (seed: ManualSeed | nul
       document.getElementById("prompt")?.focus()
       return
     }
-    const draft = parseRaffleSentence(text)
+    if (remoteOn) {
+      if (waiting) return
+      setWaiting(true)
+      void parseRaffleSentenceAuto(text).then((draft) => {
+        setWaiting(false)
+        setParserNote(draft.parser === "grok" ? "grok" : "fallback")
+        proceed(text, draft)
+      })
+      return
+    }
+    setParserNote("local")
+    proceed(text, parseRaffleSentence(text))
+  }
+
+  function proceed(text: string, draft: RaffleSentenceDraft) {
     setSentence(text)
     setForm((prev) => applyParsed(prev, draft, appConfig.stakeToken))
     if (reduced) {
@@ -262,6 +280,7 @@ export function SentenceCreate({ onManual }: { onManual: (seed: ManualSeed | nul
                 autoComplete="off"
                 aria-describedby="pHint"
                 value={sentence}
+                readOnly={waiting}
                 lang={/[\u4e00-\u9fff]/.test(sentence || EXAMPLES[phI].text) ? "zh-CN" : "en"}
                 onChange={(event) => setSentence(event.target.value)}
                 onKeyDown={(event) => {
@@ -283,12 +302,12 @@ export function SentenceCreate({ onManual }: { onManual: (seed: ManualSeed | nul
             </div>
             <div className="pbox-bar">
               <span className="pbox-meta">
-                <ParserChip />
+                <ParserChip note={remoteOn ? "grok" : "local"} />
                 <span id="pHint" className="hint">
-                  Runs in this browser. No request is sent.
+                  {remoteOn ? "Your sentence is sent to our server for Grok to read. If that fails, this browser reads it." : "Runs in this browser. No request is sent."}
                 </span>
               </span>
-              <button className="btn btn-primary btn-lg" type="submit">
+              <button className="btn btn-primary btn-lg" type="submit" disabled={waiting} aria-busy={waiting}>
                 Continue
                 <IconArrow />
               </button>
@@ -457,7 +476,7 @@ export function SentenceCreate({ onManual }: { onManual: (seed: ManualSeed | nul
                 <span id="sentLab" className="t-eyebrow">
                   Your sentence
                 </span>
-                <ParserChip />
+                <ParserChip note={parserNote} />
               </div>
               <SentenceLine text={form.sentence} spans={form.spans} locale={form.locale} marksOn={marksOn || reduced} hot={hot} onHot={setHot} />
               <div className="scan" aria-hidden="true" />
@@ -469,7 +488,13 @@ export function SentenceCreate({ onManual }: { onManual: (seed: ManualSeed | nul
                   </li>
                 ))}
               </ol>
-              <p className="hint sent-hint">Runs in this browser. No request is sent.</p>
+              <p className="hint sent-hint">
+                {parserNote === "grok"
+                  ? "Read by Grok on our server. Check every field."
+                  : parserNote === "fallback"
+                    ? "Grok was unavailable. This browser read it."
+                    : "Runs in this browser. No request is sent."}
+              </p>
             </section>
             <div className="gate" inert={phase === "parsing"}>
               <div className="chips" role="group" aria-label="Parsed fields — edit any value">
@@ -570,7 +595,11 @@ export function SentenceCreate({ onManual }: { onManual: (seed: ManualSeed | nul
                       <b lang="zh-CN">示例估价</b> / example estimate — confirm before staking. This is not a live price and not a market quote.
                       <InfoTip
                         label="About the estimate"
-                        text="A fixed figure from a small built-in table, not a live price and not a market quote. You confirm or change the value before anything is staked. The winner receives that staked stablecoin equivalent."
+                        text={
+                          parserNote === "grok"
+                            ? "An estimate from Grok, not a live price and not a market quote. You confirm or change the value before anything is staked. The winner receives that staked stablecoin equivalent."
+                            : "A fixed figure from a small built-in table, not a live price and not a market quote. You confirm or change the value before anything is staked. The winner receives that staked stablecoin equivalent."
+                        }
                       />
                     </p>
                   </div>
@@ -744,16 +773,24 @@ export function SentenceCreate({ onManual }: { onManual: (seed: ManualSeed | nul
   )
 }
 
-function ParserChip() {
+type ParserNote = "local" | "grok" | "fallback"
+
+function ParserChip({ note }: { note: ParserNote }) {
   return (
     <>
       <span className="chip dparser">
         <i />
-        Local parser
+        {note === "grok" ? "Grok parser" : "Local parser"}
       </span>
       <InfoTip
-        label="About the local parser"
-        text="Parsing runs in this browser with fixed rules. Example estimates are not live prices or market quotes. No request is sent and no key is used. Another parser can replace this one later without changing the form."
+        label={note === "grok" ? "About the Grok parser" : "About the local parser"}
+        text={
+          note === "grok"
+            ? "Grok reads your sentence on our server; the API key stays there and never reaches this page. If it fails, fixed rules in this browser take over. Example estimates are not live prices or market quotes."
+            : note === "fallback"
+              ? "Grok did not answer, so this browser parsed your sentence with fixed rules. Example estimates are not live prices or market quotes."
+              : "Parsing runs in this browser with fixed rules. Example estimates are not live prices or market quotes. No request is sent and no key is used. Another parser can replace this one later without changing the form."
+        }
       />
     </>
   )

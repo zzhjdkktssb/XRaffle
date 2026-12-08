@@ -22,8 +22,8 @@ export interface SentenceSpan {
 export type StablecoinWord = "USDT" | "USDC" | "mUSDC" | "USD"
 
 export interface RaffleSentenceDraft {
-  /** Which implementation produced the draft. The shipped page only uses "local". */
-  parser: "local"
+  /** Which implementation produced the draft: "local" rules, or "grok" via the server endpoint. */
+  parser: "local" | "grok"
   text: string
   locale: "zh" | "en"
   prizeLabel: string
