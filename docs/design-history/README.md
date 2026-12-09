@@ -2,6 +2,106 @@
 
 The project owner has no coding background and redesigns the UI over time with Grok. Each version is kept here.
 
+## v3.2 Optional Grok parser (December 2026)
+
+The create page opens on one English sentence and one primary button, Stake & create. The example in the box and on the Try row is “Giveaway an iPhone 18 Pro, 3 winners, draw next Friday 8pm”. Chinese sentences still parse. They stay in the source and are not shown as the default.
+
+With the parser URL unset, the chip says Local parser. The built-in table prices an iPhone 18 Pro at 1199, so three winners stake 3597 mUSDC, and next Friday 8pm is Dec 11, 2026 at 20:00. With the URL set, the same sentence is sent to the server. The shots below use a local stand-in, not xAI. That stand-in returns an example estimate of 1200, so the stake is 3600 mUSDC and the chip says Grok parser. If the server fails, the page still falls back to the local rules.
+
+Highlighted words are light text on a mint wash, including after the highlight animation finishes. A comma, or the Chinese comma, sits against the highlight. “next Friday” and “8pm” keep the single space that is in the sentence. Each number sits in an 18 by 18 mint circle. The digit’s ink is centered in that circle on desktop and at 390px. On an English draft the estimate line reads “example estimate — confirm before staking.” The Chinese label stays in the source and is shown when the sentence itself is Chinese.
+
+The X post field sits above the button. A full x.com or twitter.com status link is reduced to the numeric id the contract stores. The estimate stays editable and is labeled as an example to confirm. Fill manually and Advanced settings stay available and start collapsed. The contract calls are unchanged: approve the stake token for the lottery, then createAndStake (or createLottery if the collapsed option to stake later is on). When the wallet can batch both calls, one confirmation covers them. Otherwise the same click approves, then creates, and skips the approval when the allowance is already enough. The step shots use a development-only preview so the page can show those states without a wallet. A production build ignores that preview.
+
+At 1440px and at 390px the page does not scroll sideways.
+
+### Desktop
+
+<table>
+  <tr>
+    <th>Empty sentence</th>
+    <th>Local parser</th>
+    <th>Grok parser</th>
+  </tr>
+  <tr>
+    <td valign="top"><img src="v3.2/local-prompt-desktop.png" alt="Desktop create page with the English example sentence, local parser chip, and Continue"></td>
+    <td valign="top"><img src="v3.2/local-english-desktop.png" alt="Desktop confirm card, local parser, estimate 1199, stake 3597 mUSDC, draw Dec 11 20:00, Stake and create"></td>
+    <td valign="top"><img src="v3.2/grok-english-desktop.png" alt="Desktop confirm card, Grok parser, estimate 1200, stake 3600 mUSDC, draw Dec 11 20:00, Stake and create"></td>
+  </tr>
+</table>
+
+### Badges
+
+Zoomed sentence highlights and field cards. Desktop is 1440px. The phone crops are 390px wide.
+
+<table>
+  <tr>
+    <th>Sentence, desktop</th>
+    <th>Sentence, 390px</th>
+  </tr>
+  <tr>
+    <td valign="top"><img src="v3.2/badge-sentence-desktop.png" alt="Zoomed English sentence. Commas sit against the highlights, and next Friday and 8pm keep one space."></td>
+    <td valign="top"><img src="v3.2/badge-sentence-mobile.png" alt="Zoomed English sentence at 390px. Commas sit against the highlights."></td>
+  </tr>
+</table>
+
+The estimate area on an English draft. The value is still editable.
+
+<img src="v3.2/estimate-english.png" alt="Estimate card reading example estimate, confirm before staking, with the value 1199 mUSDC">
+
+<table>
+  <tr>
+    <th>Field cards, desktop</th>
+    <th>Field cards, 390px</th>
+  </tr>
+  <tr>
+    <td valign="top"><img src="v3.2/badge-fields-desktop.png" alt="Zoomed prize, winners, per winner, draw time, and stake cards with centered mint numbers"></td>
+    <td valign="top"><img src="v3.2/badge-fields-mobile.png" alt="Zoomed field cards at 390px with centered mint numbers"></td>
+  </tr>
+</table>
+
+### One button
+
+Idle is the live page with a post id filled in. The 1/2, 2/2, batch, and success shots are the development preview of that same card.
+
+<table>
+  <tr>
+    <th>Idle</th>
+    <th>1/2 Approve</th>
+    <th>2/2 Create and stake</th>
+  </tr>
+  <tr>
+    <td valign="top"><img src="v3.2/stake-idle.png" alt="Stake summary with a white Stake and create button and the extracted post id"></td>
+    <td valign="top"><img src="v3.2/stake-step1.png" alt="Same card on step 1 of 2, approving the stake token, button grey"></td>
+    <td valign="top"><img src="v3.2/stake-step2.png" alt="Same card on step 2 of 2, creating and staking"></td>
+  </tr>
+</table>
+
+<table>
+  <tr>
+    <th>Batched confirmation</th>
+    <th>Published and staked</th>
+  </tr>
+  <tr>
+    <td valign="top"><img src="v3.2/stake-batch.png" alt="Same card while the wallet confirms the batched approve and create"></td>
+    <td valign="top"><img src="v3.2/stake-success.png" alt="Published and staked page with the post draft and the staked lifecycle step"></td>
+  </tr>
+</table>
+
+### Mobile
+
+Both phone shots are 390px wide, after the English sentence, with the post id filled in.
+
+<table>
+  <tr>
+    <th>Local parser</th>
+    <th>Grok parser</th>
+  </tr>
+  <tr>
+    <td valign="top"><img src="v3.2/local-english-mobile.png" alt="Phone confirm page, local parser, estimate 1199, stake 3597 mUSDC"></td>
+    <td valign="top"><img src="v3.2/grok-english-mobile.png" alt="Phone confirm page, Grok parser, estimate 1200, stake 3600 mUSDC"></td>
+  </tr>
+</table>
+
 ## v3.1 One-sentence create (December 2026)
 
 `/create` opens on a sentence box. A local parser reads Chinese and English in the browser and fills a confirm card: prize, winners, per-winner amount, draw time, and stake. Highlighted words stay linked to those chips. A missing field is marked and blocks publish. Advanced settings stays collapsed and holds every field from the previous create form, including the X post ID the contract stores. USDT or USDC in a sentence maps to the whitelisted stake token already used on this page (mUSDC on Base Sepolia). A physical prize is paid as the staked stablecoin equivalent of an example estimate the organizer confirms. The page does not ship an item and does not present that estimate as a live price. Publish uses the existing approve, then create-and-stake, calls, so the wallet confirms twice. After the contract confirms, the page shows the lifecycle and a post draft to copy. Fill manually still opens the previous form.

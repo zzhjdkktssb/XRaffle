@@ -1,10 +1,14 @@
 import { useState } from "react"
-import { decodeEventLog, isAddress, parseUnits, type Address } from "viem"
-import { useAccount, usePublicClient, useReadContracts, useWriteContract } from "wagmi"
+import { decodeEventLog, isAddress, parseUnits, type Address, type Hex } from "viem"
+import { useAccount, useCapabilities, useChainId, useConfig, usePublicClient, useReadContracts, useSendCalls, useWriteContract } from "wagmi"
+import { waitForCallsStatus } from "wagmi/actions"
 import { erc20Abi } from "@/abi/erc20.ts"
 import { xlotteryAbi } from "@/abi/xlottery.ts"
 import { appConfig } from "@/config.ts"
+import { approveCall, createCall } from "@/lib/createCalls.ts"
 import { queryClient } from "@/wagmi.ts"
+
+export type CreateStep = "idle" | "approve" | "create" | "batch"
 
 export interface CreateSubmission {
   postId: string
@@ -38,12 +42,45 @@ export function useStakeToken(token: string) {
   return { tokenAddress, decimals, symbol, allowed, whitelistOn, blocked }
 }
 
-/** Same approve + createAndStake / createLottery sequence the manual form has always used. */
+function walletRejected(error: unknown): boolean {
+  if (!error || typeof error !== "object") return false
+  const record = error as { name?: string; code?: number; shortMessage?: string; message?: string }
+  if (record.name === "UserRejectedRequestError") return true
+  if (record.code === 4001) return true
+  return /user rejected|user denied|rejected the request/i.test(`${record.shortMessage || ""} ${record.message || ""}`)
+}
+
+function walletCannotBatch(error: unknown): boolean {
+  if (!error || typeof error !== "object") return false
+  const record = error as { name?: string; shortMessage?: string; message?: string }
+  return /does not support|unsupported method|method not found|not implemented|wallet_sendCalls|atomic capability/i.test(
+    `${record.name || ""} ${record.shortMessage || ""} ${record.message || ""}`,
+  )
+}
+
+function createdIdFromLogs(logs: readonly { data: Hex; topics: readonly Hex[] }[]): bigint | undefined {
+  for (const log of logs) {
+    try {
+      const decoded = decodeEventLog({ abi: xlotteryAbi, data: log.data, topics: log.topics as [Hex, ...Hex[]] })
+      if (decoded.eventName === "LotteryCreated") return decoded.args.lotteryId
+    } catch {
+      // other contracts may emit logs in the same receipt
+    }
+  }
+  return undefined
+}
+
+/** Same approve + createAndStake / createLottery calls the manual form has always used. */
 export function useCreateLottery() {
   const { address, isConnected } = useAccount()
   const client = usePublicClient()
+  const config = useConfig()
+  const chainId = useChainId()
+  const capabilities = useCapabilities()
   const { writeContractAsync } = useWriteContract()
+  const { sendCallsAsync } = useSendCalls()
   const [busy, setBusy] = useState(false)
+  const [step, setStep] = useState<CreateStep>("idle")
   const [error, setError] = useState<unknown>()
   const [hash, setHash] = useState<`0x${string}`>()
 
@@ -91,36 +128,67 @@ export function useCreateLottery() {
       setError(new Error("Draw time must be in future"))
       return null
     }
+    const postId = input.postId.trim()
+    const create = createCall(input.stakeNow, appConfig.lottery, postId, prizeValue, tokenAddress, BigInt(unix), BigInt(winnerCount))
+    const atomic = capabilities.data?.[chainId]?.atomic?.status
+    const canBatch = input.stakeNow && (atomic === "ready" || atomic === "supported")
     setBusy(true)
+    setStep("idle")
     try {
-      if (input.stakeNow) {
-        const approved = await writeContractAsync({
-          address: tokenAddress,
-          abi: erc20Abi,
-          functionName: "approve",
-          args: [appConfig.lottery, prizeValue],
-        })
-        if (!client) throw new Error("RPC client is not ready yet")
-        await client.waitForTransactionReceipt({ hash: approved })
-      }
-      const txHash = await writeContractAsync({
-        address: appConfig.lottery,
-        abi: xlotteryAbi,
-        functionName: input.stakeNow ? "createAndStake" : "createLottery",
-        args: [input.postId.trim(), prizeValue, tokenAddress, BigInt(unix), BigInt(winnerCount)],
-      })
-      setHash(txHash)
       if (!client) throw new Error("RPC client is not ready yet")
-      const receipt = await client.waitForTransactionReceipt({ hash: txHash })
-      let createdId: bigint | undefined
-      for (const log of receipt.logs) {
+      let needsApprove = input.stakeNow
+      if (input.stakeNow) {
         try {
-          const decoded = decodeEventLog({ abi: xlotteryAbi, data: log.data, topics: log.topics })
-          if (decoded.eventName === "LotteryCreated") createdId = decoded.args.lotteryId
+          const allowance = await client.readContract({
+            address: tokenAddress,
+            abi: erc20Abi,
+            functionName: "allowance",
+            args: [address, appConfig.lottery],
+          })
+          needsApprove = allowance < prizeValue
         } catch {
-          // other contracts may emit logs in the same receipt
+          needsApprove = true
         }
       }
+      if (canBatch && needsApprove) {
+        const approve = approveCall(tokenAddress, appConfig.lottery, prizeValue)
+        setStep("batch")
+        try {
+          const sent = await sendCallsAsync({
+            forceAtomic: true,
+            calls: [
+              { to: approve.address, abi: approve.abi, functionName: approve.functionName, args: approve.args },
+              { to: create.address, abi: create.abi, functionName: create.functionName, args: create.args },
+            ],
+          })
+          const status = await waitForCallsStatus(config, { id: sent.id, timeout: 120_000 })
+          if (status.status === "failure") throw new Error("The transaction did not complete.")
+          const last = status.receipts?.[status.receipts.length - 1]
+          if (!last?.transactionHash) throw new Error("The transaction did not complete.")
+          const txHash = last.transactionHash
+          setHash(txHash)
+          let createdId = createdIdFromLogs(last.logs ?? [])
+          if (createdId == null) {
+            const receipt = await client.waitForTransactionReceipt({ hash: txHash })
+            createdId = createdIdFromLogs(receipt.logs)
+          }
+          await queryClient.invalidateQueries()
+          return { hash: txHash, createdId }
+        } catch (batchError) {
+          if (!walletCannotBatch(batchError) || walletRejected(batchError)) throw batchError
+        }
+      }
+      if (needsApprove) {
+        const approve = approveCall(tokenAddress, appConfig.lottery, prizeValue)
+        setStep("approve")
+        const approved = await writeContractAsync(approve)
+        await client.waitForTransactionReceipt({ hash: approved })
+      }
+      setStep("create")
+      const txHash = await writeContractAsync(create)
+      setHash(txHash)
+      const receipt = await client.waitForTransactionReceipt({ hash: txHash })
+      const createdId = createdIdFromLogs(receipt.logs)
       await queryClient.invalidateQueries()
       return { hash: txHash, createdId }
     } catch (caught) {
@@ -128,8 +196,9 @@ export function useCreateLottery() {
       return null
     } finally {
       setBusy(false)
+      setStep("idle")
     }
   }
 
-  return { submit, busy, error, hash, isConnected }
+  return { submit, busy, step, error, hash, isConnected }
 }

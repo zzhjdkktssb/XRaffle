@@ -22,8 +22,8 @@ export interface SentenceSpan {
 export type StablecoinWord = "USDT" | "USDC" | "mUSDC" | "USD"
 
 export interface RaffleSentenceDraft {
-  /** Which implementation produced the draft. The shipped page only uses "local". */
-  parser: "local"
+  /** Which implementation produced the draft: "local" rules, or "grok" via the server endpoint. */
+  parser: "local" | "grok"
   text: string
   locale: "zh" | "en"
   prizeLabel: string
@@ -44,6 +44,8 @@ export interface RaffleSentenceDraft {
 export type SentenceParser = (text: string, now?: Date) => RaffleSentenceDraft
 
 export const SAMPLE_SENTENCES = {
+  /** Shown in the sentence box. Chinese samples below stay in source and still parse. */
+  englishPhone: "Giveaway an iPhone 18 Pro, 3 winners, draw next Friday 8pm",
   iphone: "抽一台 iPhone 18 Pro，3 个人，12 月 20 号开奖",
   usdt: "抽 10000 USDT 分给 10 个人，下周五开奖",
   english: "Giveaway 5000 USDT to 5 people, next Friday 8pm",
