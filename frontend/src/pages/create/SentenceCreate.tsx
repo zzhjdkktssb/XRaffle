@@ -606,7 +606,13 @@ export function SentenceCreate({ onManual }: { onManual: (seed: ManualSeed | nul
                       <span className="tok mono">{symbolShown}</span>
                     </div>
                     <p id="estNote" className="est-note">
-                      <b lang="zh-CN">示例估价</b> / example estimate — confirm before staking. This is not a live price and not a market quote.
+                      {form.locale === "zh" ? (
+                        <>
+                          <b lang="zh-CN">示例估价</b>
+                          {" / "}
+                        </>
+                      ) : null}
+                      example estimate — confirm before staking. This is not a live price and not a market quote.
                       <InfoTip
                         label="About the estimate"
                         text={

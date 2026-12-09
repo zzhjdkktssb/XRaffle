@@ -122,7 +122,9 @@ const sentences = [
   "Paste an x.com or twitter.com status link, or the post ID.",
   "Stake did not finish. Try again. An approval that already went through is skipped.",
   "One confirmation when your wallet can batch both calls. Otherwise it approves, then creates and stakes.",
-  "Giveaway an iPhone 18 Pro, 3 winners, draw next Friday 8pm"
+  "Giveaway an iPhone 18 Pro, 3 winners, draw next Friday 8pm",
+  // Shown on Chinese drafts. English hides this label and keeps the sentence below it.
+  "示例估价"
 ]
 
 function files(dir) {

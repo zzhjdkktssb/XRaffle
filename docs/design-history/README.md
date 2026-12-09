@@ -8,7 +8,7 @@ The create page opens on one English sentence and one primary button, Stake & cr
 
 With the parser URL unset, the chip says Local parser. The built-in table prices an iPhone 18 Pro at 1199, so three winners stake 3597 mUSDC, and next Friday 8pm is Dec 11, 2026 at 20:00. With the URL set, the same sentence is sent to the server. The shots below use a local stand-in, not xAI. That stand-in returns an example estimate of 1200, so the stake is 3600 mUSDC and the chip says Grok parser. If the server fails, the page still falls back to the local rules.
 
-Highlighted words are light text on a mint wash, including after the highlight animation finishes. Each number sits in an 18 by 18 mint circle. The digit’s ink is centered in that circle on desktop and at 390px.
+Highlighted words are light text on a mint wash, including after the highlight animation finishes. A comma, or the Chinese comma, sits against the highlight. “next Friday” and “8pm” keep the single space that is in the sentence. Each number sits in an 18 by 18 mint circle. The digit’s ink is centered in that circle on desktop and at 390px. On an English draft the estimate line reads “example estimate — confirm before staking.” The Chinese label stays in the source and is shown when the sentence itself is Chinese.
 
 The X post field sits above the button. A full x.com or twitter.com status link is reduced to the numeric id the contract stores. The estimate stays editable and is labeled as an example to confirm. Fill manually and Advanced settings stay available and start collapsed. The contract calls are unchanged: approve the stake token for the lottery, then createAndStake (or createLottery if the collapsed option to stake later is on). When the wallet can batch both calls, one confirmation covers them. Otherwise the same click approves, then creates, and skips the approval when the allowance is already enough. The step shots use a development-only preview so the page can show those states without a wallet. A production build ignores that preview.
 
@@ -39,10 +39,14 @@ Zoomed sentence highlights and field cards. Desktop is 1440px. The phone crops a
     <th>Sentence, 390px</th>
   </tr>
   <tr>
-    <td valign="top"><img src="v3.2/badge-sentence-desktop.png" alt="Zoomed English sentence with light text on mint highlights and centered numbers 1, 2, and 3"></td>
-    <td valign="top"><img src="v3.2/badge-sentence-mobile.png" alt="Zoomed English sentence at 390px with the same light highlights and centered numbers"></td>
+    <td valign="top"><img src="v3.2/badge-sentence-desktop.png" alt="Zoomed English sentence. Commas sit against the highlights, and next Friday and 8pm keep one space."></td>
+    <td valign="top"><img src="v3.2/badge-sentence-mobile.png" alt="Zoomed English sentence at 390px. Commas sit against the highlights."></td>
   </tr>
 </table>
+
+The estimate area on an English draft. The value is still editable.
+
+<img src="v3.2/estimate-english.png" alt="Estimate card reading example estimate, confirm before staking, with the value 1199 mUSDC">
 
 <table>
   <tr>

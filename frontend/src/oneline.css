@@ -177,8 +177,8 @@
 mark.mk {
   position: relative;
   border-radius: 4px;
-  padding: 0 0.12em;
-  margin: 0 0.55em 0 0.02em;
+  padding: 0 0.08em;
+  margin: 0;
   white-space: nowrap;
   color: #fafafa;
   -webkit-text-fill-color: #fafafa;
@@ -195,7 +195,7 @@ mark.mk {
 .mk-n {
   position: absolute;
   top: -0.62em;
-  right: -0.35em;
+  right: 0;
   opacity: 0;
   z-index: 1;
   transition: opacity 260ms;
